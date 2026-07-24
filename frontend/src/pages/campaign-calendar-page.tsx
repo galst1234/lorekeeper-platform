@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   type CalendarSearch,
+  calendarSearchForYear,
   computeCanonicalSearch,
   getSegmentNeighbors,
   getYearNeighbors,
@@ -58,11 +59,28 @@ export function CampaignCalendarPage() {
 
   const year = canonical.year ?? definition.default_year;
   if ("special" in canonical && canonical.special) {
-    return <SpecialDayView definition={definition} year={year} slug={slug} slugValue={canonical.special} />;
+    return (
+      <SpecialDayView
+        definition={definition}
+        year={year}
+        slug={slug}
+        slugValue={canonical.special}
+        search={canonical}
+      />
+    );
   }
   const month = "month" in canonical && canonical.month != null ? canonical.month : definition.default_month;
   const day = "day" in canonical ? canonical.day : undefined;
-  return <MonthView definition={definition} year={year} slug={slug} monthOrdinal={month} highlightDay={day} />;
+  return (
+    <MonthView
+      definition={definition}
+      year={year}
+      slug={slug}
+      monthOrdinal={month}
+      highlightDay={day}
+      search={canonical}
+    />
+  );
 }
 
 function EmptyState({ slug, isGm }: { slug: string; isGm: boolean }) {
@@ -120,14 +138,14 @@ function SegmentNav({ slug, prev, next }: { slug: string; prev: CalendarSearch |
   );
 }
 
-function YearJump({ slug, year }: { slug: string; year: number }) {
+function YearJump({ slug, year, search }: { slug: string; year: number; search: CalendarSearch }) {
   const { prev, next } = getYearNeighbors(year);
 
   return (
     <div className="flex items-center justify-center gap-3 text-sm">
       {prev != null ? (
         <Button asChild variant="outline" size="sm">
-          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={{ year: prev }}>
+          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={calendarSearchForYear(search, prev)}>
             ← {prev}
           </Link>
         </Button>
@@ -145,7 +163,7 @@ function YearJump({ slug, year }: { slug: string; year: number }) {
       <span className="font-medium">{year}</span>
       {next != null ? (
         <Button asChild variant="outline" size="sm">
-          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={{ year: next }}>
+          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={calendarSearchForYear(search, next)}>
             {next} →
           </Link>
         </Button>
@@ -170,12 +188,14 @@ function MonthView({
   slug,
   monthOrdinal,
   highlightDay,
+  search,
 }: {
   definition: CalendarDefinition;
   year: number;
   slug: string;
   monthOrdinal: number;
   highlightDay?: number;
+  search: CalendarSearch;
 }) {
   const resolved = resolveYear(definition, year);
   const index = resolved.segments.findIndex((segment) => segment.kind === "month" && segment.ordinal === monthOrdinal);
@@ -211,7 +231,7 @@ function MonthView({
 
   return (
     <PageContainer className="max-w-2xl space-y-4">
-      <YearJump slug={slug} year={year} />
+      <YearJump slug={slug} year={year} search={search} />
       <div className="flex items-center justify-center">
         <h2 className="text-lg font-semibold">
           {month.name} {year}
@@ -268,16 +288,19 @@ function SpecialDayView({
   year,
   slug,
   slugValue,
+  search,
 }: {
   definition: CalendarDefinition;
   year: number;
   slug: string;
   slugValue: string;
+  search: CalendarSearch;
 }) {
   const special = (definition.special_days ?? []).find((candidate) => candidate.slug === slugValue);
   const resolved = resolveYear(definition, year);
   const index = resolved.segments.findIndex((segment) => segment.kind === "special" && segment.slug === slugValue);
   const occurs = index >= 0;
+  const neighbors = occurs ? getSegmentNeighbors(definition, year, index) : null;
 
   const describeSlot = (afterMonth: number): string => {
     if (afterMonth === 0) {
@@ -291,7 +314,7 @@ function SpecialDayView({
 
   return (
     <PageContainer className="max-w-2xl space-y-4">
-      <YearJump slug={slug} year={year} />
+      <YearJump slug={slug} year={year} search={search} />
       <Card>
         <CardHeader>
           <CardTitle>{special?.name ?? slugValue}</CardTitle>
@@ -306,13 +329,7 @@ function SpecialDayView({
           {!occurs && <p>This day does not occur in {year}.</p>}
         </CardContent>
       </Card>
-      {occurs && (
-        <SegmentNav
-          slug={slug}
-          prev={getSegmentNeighbors(definition, year, index).prev}
-          next={getSegmentNeighbors(definition, year, index).next}
-        />
-      )}
+      {neighbors && <SegmentNav slug={slug} prev={neighbors.prev} next={neighbors.next} />}
     </PageContainer>
   );
 }

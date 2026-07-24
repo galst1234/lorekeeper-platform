@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,8 +45,38 @@ async def test_upsert_replaces_existing_definition_in_place(db: AsyncSession) ->
     campaign = await make_campaign(db, owner_id=user.id, slug_id="calr0001")
     first = await calendar_service.upsert_calendar(db, campaign.id, _definition("First"))
     second = await calendar_service.upsert_calendar(db, campaign.id, _definition("Second"))
+    assert second is first
     assert first.id == second.id
     assert second.definition["name"] == "Second"
+
+
+async def test_upsert_returns_calendar_with_one_calendar_statement(db: AsyncSession) -> None:
+    user = await make_user(db, supertokens_user_id="svc-cal-returning", email="svc-cal-returning@test.com")
+    campaign = await make_campaign(db, owner_id=user.id, slug_id="calq0001")
+    calendar_statements: list[str] = []
+
+    def capture_calendar_statement(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> None:
+        if "campaign_calendars" in statement.lower():
+            calendar_statements.append(statement)
+
+    sync_connection = (await db.connection()).sync_connection
+    event.listen(sync_connection, "before_cursor_execute", capture_calendar_statement)
+    try:
+        calendar = await calendar_service.upsert_calendar(db, campaign.id, _definition("Returned"))
+    finally:
+        event.remove(sync_connection, "before_cursor_execute", capture_calendar_statement)
+
+    assert calendar.definition["name"] == "Returned"
+    assert len(calendar_statements) == 1
+    assert calendar_statements[0].lstrip().upper().startswith("INSERT")
+    assert "RETURNING" in calendar_statements[0].upper()
 
 
 async def test_delete_removes_row(db: AsyncSession) -> None:

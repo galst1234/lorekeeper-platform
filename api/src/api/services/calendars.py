@@ -31,12 +31,15 @@ async def upsert_calendar(
             constraint=CampaignCalendar.CAMPAIGN_UNIQUE_CONSTRAINT,
             set_={"definition": serialized, "updated_at": datetime.now(UTC)},
         )
+        .returning(CampaignCalendar)
     )
-    await db.execute(statement)
+    calendar = (
+        await db.scalars(
+            statement,
+            execution_options={"populate_existing": True},
+        )
+    ).one()
     await db.commit()
-    calendar = await get_calendar(db, campaign_id)
-    if calendar is None:
-        raise RuntimeError("calendar upsert did not persist a row")
     return calendar
 
 

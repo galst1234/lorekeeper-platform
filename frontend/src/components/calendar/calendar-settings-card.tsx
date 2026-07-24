@@ -444,6 +444,7 @@ function CalendarEditorForm({
                         min={1}
                         max={MAX_DAYS_PER_MONTH}
                         step={1}
+                        {...field}
                         value={field.value ?? ""}
                         onChange={(event) =>
                           field.onChange(event.target.value === "" ? null : numericInputValue(event.target.value))

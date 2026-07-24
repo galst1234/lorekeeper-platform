@@ -1,3 +1,5 @@
+from time import perf_counter
+
 from api.services.common.calendar_definition import CalendarDefinition
 from api.services.common.calendar_resolution import (
     ResolvedMonth,
@@ -89,7 +91,16 @@ def _month(
 
 
 def _reference_is_leap(definition: CalendarDefinition, year: int) -> bool:
-    return is_leap_year(definition, year)
+    leap = definition.leap
+    if leap is None:
+        return False
+    return (year - leap.start_year) % leap.interval == 0
+
+
+def _gregorian_january_reference(year: int) -> int:
+    completed_cycles, years_into_cycle = divmod(year - 1, 4)
+    days_before_year = completed_cycles * (365 * 4 + 1) + years_into_cycle * 365
+    return days_before_year % 7
 
 
 def test_shieldmeet_only_in_leap_years() -> None:
@@ -162,8 +173,7 @@ def test_no_leap_rule_is_never_leap() -> None:
     assert resolve_year(definition, 4).is_leap is False
 
 
-def test_large_year_matches_naive_reference_and_is_fast() -> None:
-    # Guards the O(1) closed form against an independent per-year reference.
+def test_moderate_positive_year_matches_naive_reference() -> None:
     definition = _gregorian()
     week = len(definition.weekdays)
     year = 4321
@@ -174,3 +184,21 @@ def test_large_year_matches_naive_reference_and_is_fast() -> None:
     )
     expected_first_weekday = naive % week
     assert _month(resolve_year(definition, year).segments, 1).first_weekday_index == expected_first_weekday
+
+
+def test_extreme_signed_years_resolve_without_iterating_per_year() -> None:
+    definition = _gregorian()
+    magnitude = 10**10_000
+
+    started_at = perf_counter()
+    positive = resolve_year(definition, magnitude)
+    negative = resolve_year(definition, -magnitude)
+    elapsed = perf_counter() - started_at
+
+    assert positive.year == magnitude
+    assert negative.year == -magnitude
+    assert len(positive.segments) == 12
+    assert len(negative.segments) == 12
+    assert _month(positive.segments, 1).first_weekday_index == _gregorian_january_reference(magnitude)
+    assert _month(negative.segments, 1).first_weekday_index == _gregorian_january_reference(-magnitude)
+    assert elapsed < 5

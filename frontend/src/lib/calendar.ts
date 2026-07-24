@@ -287,6 +287,11 @@ export function isSameSearch(a: CalendarSearch, b: CalendarSearch): boolean {
   return (["year", "month", "day", "special"] as const).every((key) => av[key] === bv[key]);
 }
 
+export function calendarSearchForYear(search: CalendarSearch, targetYear: number): CalendarSearch {
+  requireSupportedCalendarYear(targetYear);
+  return { ...search, year: targetYear };
+}
+
 function segmentToSearch(year: number, segment: ResolvedSegment): CalendarSearch {
   return segment.kind === "month" ? { year, month: segment.ordinal } : { year, special: segment.slug };
 }
