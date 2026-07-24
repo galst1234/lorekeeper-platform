@@ -7,7 +7,7 @@ CURRENT_SCHEMA_VERSION = 1
 _SlugStr = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*\z")]
 _NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
-CALENDAR_DEFINITION_EXAMPLE = {
+CALENDAR_DEFINITION_EXAMPLE: dict = {
     "schema_version": 1,
     "name": "Calendar of Harptos",
     "weekdays": ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"],
