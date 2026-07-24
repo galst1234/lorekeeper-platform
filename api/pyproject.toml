@@ -74,6 +74,7 @@ testpaths = ["tests"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "api.models.campaign".msg = "Import models from 'api.models' instead of submodules."
+"api.models.campaign_calendar".msg = "Import models from 'api.models' instead of submodules."
 "api.models.character".msg = "Import models from 'api.models' instead of submodules."
 "api.models.chronicle_entry".msg = "Import models from 'api.models' instead of submodules."
 "api.models.common.campaign_entity".msg = "Import models from 'api.models' instead of submodules."
