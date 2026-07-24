@@ -2521,13 +2521,15 @@
           },
           "days": {
             "type": "integer",
+            "maximum": 366.0,
             "minimum": 1.0,
             "title": "Days"
           },
           "leap_days": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 366.0
               },
               {
                 "type": "null"

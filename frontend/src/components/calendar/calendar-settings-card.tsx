@@ -23,7 +23,13 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MAX_CALENDAR_YEAR, MIN_CALENDAR_YEAR, parseCalendarSafeInteger, slugSchema } from "@/lib/calendar";
+import {
+  MAX_CALENDAR_YEAR,
+  MAX_DAYS_PER_MONTH,
+  MIN_CALENDAR_YEAR,
+  parseCalendarSafeInteger,
+  slugSchema,
+} from "@/lib/calendar";
 
 const SAFE_INTEGER_MESSAGE = `Must be a whole number from ${MIN_CALENDAR_YEAR} to ${MAX_CALENDAR_YEAR}`;
 const safeIntegerSchema = z
@@ -31,12 +37,15 @@ const safeIntegerSchema = z
   .int(SAFE_INTEGER_MESSAGE)
   .min(MIN_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE)
   .max(MAX_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE);
+const monthDaysSchema = safeIntegerSchema
+  .min(1, "Must be at least 1 day")
+  .max(MAX_DAYS_PER_MONTH, `Must be at most ${MAX_DAYS_PER_MONTH} days`);
 
 const monthSchema = z
   .object({
     name: z.string().min(1, "Required"),
-    days: safeIntegerSchema.min(1, "Must be at least 1"),
-    leap_days: safeIntegerSchema.nullable().optional(),
+    days: monthDaysSchema,
+    leap_days: monthDaysSchema.nullable().optional(),
   })
   .refine((month) => month.leap_days == null || month.leap_days >= month.days, {
     message: "Leap days must be at least the regular days",
@@ -412,7 +421,7 @@ function CalendarEditorForm({
                       <Input
                         type="number"
                         min={1}
-                        max={MAX_CALENDAR_YEAR}
+                        max={MAX_DAYS_PER_MONTH}
                         step={1}
                         {...field}
                         value={Number.isNaN(field.value) ? "" : field.value}
@@ -433,7 +442,7 @@ function CalendarEditorForm({
                       <Input
                         type="number"
                         min={1}
-                        max={MAX_CALENDAR_YEAR}
+                        max={MAX_DAYS_PER_MONTH}
                         step={1}
                         value={field.value ?? ""}
                         onChange={(event) =>

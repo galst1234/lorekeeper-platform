@@ -22,6 +22,40 @@ def test_valid_definition_parses() -> None:
     assert definition.months[1].leap_days == 29
 
 
+def test_allows_regular_month_with_366_days() -> None:
+    data = _base()
+    data["months"] = [{"name": "Long Month", "days": 366}]
+
+    definition = CalendarDefinition.model_validate(data)
+
+    assert definition.months[0].days == 366
+
+
+def test_allows_leap_month_with_366_days() -> None:
+    data = _base()
+    data["months"] = [{"name": "Long Month", "days": 365, "leap_days": 366}]
+
+    definition = CalendarDefinition.model_validate(data)
+
+    assert definition.months[0].leap_days == 366
+
+
+def test_rejects_regular_month_with_367_days() -> None:
+    data = _base()
+    data["months"] = [{"name": "Too Long", "days": 367}]
+
+    with pytest.raises(ValidationError):
+        CalendarDefinition.model_validate(data)
+
+
+def test_rejects_leap_month_with_367_days() -> None:
+    data = _base()
+    data["months"] = [{"name": "Too Long", "days": 366, "leap_days": 367}]
+
+    with pytest.raises(ValidationError):
+        CalendarDefinition.model_validate(data)
+
+
 def test_rejects_wrong_schema_version() -> None:
     with pytest.raises(ValidationError):
         CalendarDefinition.model_validate(_base() | {"schema_version": 2})

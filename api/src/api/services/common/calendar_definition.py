@@ -1,8 +1,9 @@
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 CURRENT_SCHEMA_VERSION = 1
+MAX_DAYS_PER_MONTH: Final = 366
 
 _SlugStr = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*\z")]
 _NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -33,8 +34,8 @@ class CalendarMonth(BaseModel):
     model_config = ConfigDict(json_schema_extra={"example": {"name": "February", "days": 28, "leap_days": 29}})
 
     name: _NonEmptyStr
-    days: int = Field(ge=1)
-    leap_days: int | None = None
+    days: int = Field(ge=1, le=MAX_DAYS_PER_MONTH)
+    leap_days: int | None = Field(default=None, le=MAX_DAYS_PER_MONTH)
 
     @model_validator(mode="after")
     def _leap_days_not_smaller(self) -> CalendarMonth:

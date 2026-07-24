@@ -7,6 +7,7 @@ import type { CalendarDefinition } from "@/api/generated/types.gen";
  */
 export const MIN_CALENDAR_YEAR = Number.MIN_SAFE_INTEGER;
 export const MAX_CALENDAR_YEAR = Number.MAX_SAFE_INTEGER;
+export const MAX_DAYS_PER_MONTH = 366;
 
 const MIN_SAFE_INTEGER_BIGINT = BigInt(MIN_CALENDAR_YEAR);
 const MAX_SAFE_INTEGER_BIGINT = BigInt(MAX_CALENDAR_YEAR);
@@ -17,14 +18,17 @@ const safeIntegerSchema = z
   .min(MIN_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE)
   .max(MAX_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE);
 const nonEmptyStringSchema = z.string().trim().min(1);
+const monthDaysSchema = safeIntegerSchema
+  .min(1, "Must be at least 1 day")
+  .max(MAX_DAYS_PER_MONTH, `Must be at most ${MAX_DAYS_PER_MONTH} days`);
 
 export const slugSchema = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 const calendarMonthSchema = z
   .object({
     name: nonEmptyStringSchema,
-    days: safeIntegerSchema.min(1),
-    leap_days: safeIntegerSchema.nullable().optional(),
+    days: monthDaysSchema,
+    leap_days: monthDaysSchema.nullable().optional(),
   })
   .refine((month) => month.leap_days == null || month.leap_days >= month.days, {
     message: "Leap days must be at least the regular days",
