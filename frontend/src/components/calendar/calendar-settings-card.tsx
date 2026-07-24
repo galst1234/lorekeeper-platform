@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -172,18 +173,50 @@ function toDefinition(values: CalendarFormValues): CalendarDefinition {
   };
 }
 
-function validationPath(location: (string | number)[]): string | null {
-  const path = location[0] === "body" ? location.slice(1) : location;
-  if (path.length === 0 || path[0] === "schema_version") return null;
-  if (path[0] === "weekdays" && typeof path[1] === "number") {
-    return `weekdays.${path[1]}.value`;
+function validationPath(location: (string | number)[], values: CalendarFormValues): string | null {
+  if (location[0] !== "body") return null;
+
+  const path = location.slice(1);
+  if (path.length === 1 && ["name", "default_year", "default_month"].includes(String(path[0]))) {
+    return String(path[0]);
+  }
+  if (path[0] === "weekdays") {
+    if (path.length === 1) return "weekdays";
+    if (path.length === 2 && typeof path[1] === "number" && path[1] >= 0 && path[1] < values.weekdays.length) {
+      return `weekdays.${path[1]}.value`;
+    }
+    return null;
+  }
+  if (path[0] === "months") {
+    if (path.length === 1) return "months";
+    if (
+      path.length === 3 &&
+      typeof path[1] === "number" &&
+      path[1] >= 0 &&
+      path[1] < values.months.length &&
+      ["name", "days", "leap_days"].includes(String(path[2]))
+    ) {
+      return `months.${path[1]}.${path[2]}`;
+    }
+    return null;
+  }
+  if (
+    path[0] === "special_days" &&
+    path.length === 3 &&
+    typeof path[1] === "number" &&
+    path[1] >= 0 &&
+    path[1] < values.special_days.length &&
+    ["slug", "name", "after_month", "leap_only"].includes(String(path[2]))
+  ) {
+    return `special_days.${path[1]}.${path[2]}`;
   }
   if (path[0] === "leap") {
+    if (path.length === 1) return "leap_enabled";
+    if (!values.leap_enabled || path.length !== 2) return null;
     if (path[1] === "interval") return "leap_interval";
     if (path[1] === "start_year") return "leap_start_year";
-    return "leap_enabled";
   }
-  return path.join(".");
+  return null;
 }
 
 function validationDetails(error: unknown): ValidationDetail[] | null {
@@ -243,16 +276,18 @@ function CalendarEditorForm({
         return;
       }
 
-      let mappedError = false;
+      const rootMessages: string[] = [];
       for (const item of detail) {
-        const path = validationPath(item.loc ?? []);
-        if (!path) continue;
+        const path = validationPath(item.loc ?? [], form.getValues());
+        if (!path) {
+          rootMessages.push(item.msg ?? "The calendar definition is invalid.");
+          continue;
+        }
         form.setError(path as never, { message: item.msg ?? "Invalid value" });
-        mappedError = true;
       }
-      if (!mappedError) {
+      if (rootMessages.length > 0 || detail.length === 0) {
         form.setError("root.server", {
-          message: detail[0]?.msg ?? "The calendar definition is invalid.",
+          message: [...new Set(rootMessages)].join(" ") || "The calendar definition is invalid.",
         });
       }
     },
@@ -558,7 +593,24 @@ function CalendarEditorForm({
             render={({ field }) => (
               <FormItem className="flex flex-wrap items-center gap-2 space-y-0">
                 <FormControl>
-                  <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                  <Checkbox
+                    checked={field.value}
+                    onCheckedChange={(checked) => {
+                      const enabled = checked === true;
+                      field.onChange(enabled);
+                      if (enabled) return;
+
+                      const interval = form.getValues("leap_interval");
+                      const startYear = form.getValues("leap_start_year");
+                      if (!Number.isInteger(interval) || interval < 1) {
+                        form.setValue("leap_interval", 4);
+                      }
+                      if (!Number.isInteger(startYear)) {
+                        form.setValue("leap_start_year", 0);
+                      }
+                      form.clearErrors(["leap_interval", "leap_start_year"]);
+                    }}
+                  />
                 </FormControl>
                 <FormLabel>Enable leap rule</FormLabel>
                 <FormMessage className="basis-full" />
@@ -703,7 +755,7 @@ function ReorderButtons({
         aria-label={`Move ${label} up`}
         onClick={() => move(index, index - 1)}
       >
-        ↑
+        <ArrowUp className="size-4" />
       </Button>
       <Button
         type="button"
@@ -713,7 +765,7 @@ function ReorderButtons({
         aria-label={`Move ${label} down`}
         onClick={() => move(index, index + 1)}
       >
-        ↓
+        <ArrowDown className="size-4" />
       </Button>
     </fieldset>
   );
