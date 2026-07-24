@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.models import (
     Campaign,
+    CampaignCalendar,
     CampaignMember,
     Character,
     CharacterType,
@@ -200,6 +201,34 @@ def build_campaign(
         slug_label=slug_label,
         slug_id=slug_id,
         invite_code=invite_code,
+        created_at=now,
+        updated_at=now,
+    )
+
+
+def build_campaign_calendar(
+    *,
+    campaign_id: uuid.UUID,
+    definition: dict | None = None,
+) -> CampaignCalendar:
+    now = datetime.now(UTC)
+    return CampaignCalendar(
+        id=uuid.uuid4(),
+        campaign_id=campaign_id,
+        definition=(
+            definition
+            if definition is not None
+            else {
+                "schema_version": 1,
+                "name": "Calendar",
+                "weekdays": ["A", "B"],
+                "months": [{"name": "One", "days": 10}],
+                "special_days": [],
+                "leap": None,
+                "default_year": 1,
+                "default_month": 1,
+            }
+        ),
         created_at=now,
         updated_at=now,
     )

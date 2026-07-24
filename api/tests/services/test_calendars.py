@@ -1,0 +1,65 @@
+import pytest
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.models import CampaignCalendar
+from api.services import calendars as calendar_service
+from api.services.common.calendar_definition import CalendarDefinition
+from tests.helpers import make_campaign, make_user
+
+
+def _definition(name: str = "Cal") -> CalendarDefinition:
+    return CalendarDefinition.model_validate(
+        {
+            "schema_version": 1,
+            "name": name,
+            "weekdays": ["A", "B"],
+            "months": [{"name": "One", "days": 10}],
+            "special_days": [],
+            "leap": None,
+            "default_year": 1,
+            "default_month": 1,
+        }
+    )
+
+
+async def test_get_returns_none_when_absent(db: AsyncSession) -> None:
+    user = await make_user(db, supertokens_user_id="svc-cal-none", email="svc-cal-none@test.com")
+    campaign = await make_campaign(db, owner_id=user.id, slug_id="caln0001")
+    assert await calendar_service.get_calendar(db, campaign.id) is None
+
+
+async def test_upsert_creates_then_returns_row(db: AsyncSession) -> None:
+    user = await make_user(db, supertokens_user_id="svc-cal-create", email="svc-cal-create@test.com")
+    campaign = await make_campaign(db, owner_id=user.id, slug_id="calc0001")
+    calendar = await calendar_service.upsert_calendar(db, campaign.id, _definition("First"))
+    assert calendar.definition["name"] == "First"
+    fetched = await calendar_service.get_calendar(db, campaign.id)
+    assert fetched is not None
+    assert fetched.id == calendar.id
+
+
+async def test_upsert_replaces_existing_definition_in_place(db: AsyncSession) -> None:
+    user = await make_user(db, supertokens_user_id="svc-cal-replace", email="svc-cal-replace@test.com")
+    campaign = await make_campaign(db, owner_id=user.id, slug_id="calr0001")
+    first = await calendar_service.upsert_calendar(db, campaign.id, _definition("First"))
+    second = await calendar_service.upsert_calendar(db, campaign.id, _definition("Second"))
+    assert first.id == second.id
+    assert second.definition["name"] == "Second"
+
+
+async def test_delete_removes_row(db: AsyncSession) -> None:
+    user = await make_user(db, supertokens_user_id="svc-cal-delete", email="svc-cal-delete@test.com")
+    campaign = await make_campaign(db, owner_id=user.id, slug_id="cald0001")
+    calendar = await calendar_service.upsert_calendar(db, campaign.id, _definition())
+    await calendar_service.delete_calendar(db, calendar)
+    assert await calendar_service.get_calendar(db, campaign.id) is None
+
+
+async def test_one_calendar_per_campaign_constraint(db: AsyncSession) -> None:
+    user = await make_user(db, supertokens_user_id="svc-cal-uniq", email="svc-cal-uniq@test.com")
+    campaign = await make_campaign(db, owner_id=user.id, slug_id="calu0001")
+    db.add(CampaignCalendar(campaign_id=campaign.id, definition=_definition().model_dump(mode="json")))
+    db.add(CampaignCalendar(campaign_id=campaign.id, definition=_definition().model_dump(mode="json")))
+    with pytest.raises(IntegrityError):
+        await db.flush()
