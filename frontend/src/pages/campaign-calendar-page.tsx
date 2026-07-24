@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { calendarQueryOptions } from "@/api/calendar";
 import { getCampaignOptions } from "@/api/generated/@tanstack/react-query.gen";
 import type { CalendarDefinition } from "@/api/generated/types.gen";
+import { CalendarLoadError } from "@/components/calendar/calendar-load-error";
 import { PageContainer } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import {
   type CalendarSearch,
   computeCanonicalSearch,
   getSegmentNeighbors,
+  getYearNeighbors,
   isSameSearch,
   resolveYear,
 } from "@/lib/calendar";
@@ -23,7 +25,7 @@ export function CampaignCalendarPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { data: campaign } = useSuspenseQuery(getCampaignOptions({ path: { slug } }));
-  const { data: calendar, isLoading } = useQuery(calendarQueryOptions(slug));
+  const { data: calendar, isError, isSuccess, refetch, isFetching } = useQuery(calendarQueryOptions(slug));
 
   const definition = calendar?.definition ?? null;
   const canonical = definition ? computeCanonicalSearch(definition, search) : null;
@@ -39,7 +41,14 @@ export function CampaignCalendarPage() {
     }
   }, [definition, canonical, search, navigate, slug]);
 
-  if (isLoading) return <PageContainer>Loading…</PageContainer>;
+  if (isError) {
+    return (
+      <PageContainer className="max-w-2xl">
+        <CalendarLoadError retry={refetch} isRetrying={isFetching} />
+      </PageContainer>
+    );
+  }
+  if (!isSuccess) return <PageContainer>Loading…</PageContainer>;
   if (!definition || !canonical) {
     return <EmptyState slug={slug} isGm={campaign.role === "gm"} />;
   }
@@ -82,37 +91,75 @@ function EmptyState({ slug, isGm }: { slug: string; isGm: boolean }) {
   );
 }
 
-function SegmentNav({ slug, prev, next }: { slug: string; prev: CalendarSearch; next: CalendarSearch }) {
+function SegmentNav({ slug, prev, next }: { slug: string; prev: CalendarSearch | null; next: CalendarSearch | null }) {
   return (
     <div className="flex items-center justify-between">
-      <Button asChild variant="ghost" size="sm">
-        <Link to="/campaigns/$slug/calendar" params={{ slug }} search={prev}>
+      {prev ? (
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={prev}>
+            ← Previous
+          </Link>
+        </Button>
+      ) : (
+        <Button type="button" variant="ghost" size="sm" disabled aria-label="No previous calendar segment">
           ← Previous
-        </Link>
-      </Button>
-      <Button asChild variant="ghost" size="sm">
-        <Link to="/campaigns/$slug/calendar" params={{ slug }} search={next}>
+        </Button>
+      )}
+      {next ? (
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={next}>
+            Next →
+          </Link>
+        </Button>
+      ) : (
+        <Button type="button" variant="ghost" size="sm" disabled aria-label="No next calendar segment">
           Next →
-        </Link>
-      </Button>
+        </Button>
+      )}
     </div>
   );
 }
 
 function YearJump({ slug, year }: { slug: string; year: number }) {
+  const { prev, next } = getYearNeighbors(year);
+
   return (
     <div className="flex items-center justify-center gap-3 text-sm">
-      <Button asChild variant="outline" size="sm">
-        <Link to="/campaigns/$slug/calendar" params={{ slug }} search={{ year: year - 1 }}>
-          ← {year - 1}
-        </Link>
-      </Button>
+      {prev != null ? (
+        <Button asChild variant="outline" size="sm">
+          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={{ year: prev }}>
+            ← {prev}
+          </Link>
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled
+          aria-label="Previous year unavailable at the minimum supported year"
+        >
+          ← Previous year
+        </Button>
+      )}
       <span className="font-medium">{year}</span>
-      <Button asChild variant="outline" size="sm">
-        <Link to="/campaigns/$slug/calendar" params={{ slug }} search={{ year: year + 1 }}>
-          {year + 1} →
-        </Link>
-      </Button>
+      {next != null ? (
+        <Button asChild variant="outline" size="sm">
+          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={{ year: next }}>
+            {next} →
+          </Link>
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled
+          aria-label="Next year unavailable at the maximum supported year"
+        >
+          Next year →
+        </Button>
+      )}
     </div>
   );
 }
@@ -145,6 +192,15 @@ function MonthView({
   for (let day = 1; day <= month.days; day++) {
     cells.push({ key: `day-${day}`, day });
   }
+  const trailingBlankCount =
+    (definition.weekdays.length - (cells.length % definition.weekdays.length)) % definition.weekdays.length;
+  for (let offset = 0; offset < trailingBlankCount; offset++) {
+    cells.push({ key: `trailing-blank-${offset}`, day: null });
+  }
+  const weeks: (typeof cells)[] = [];
+  for (let index = 0; index < cells.length; index += definition.weekdays.length) {
+    weeks.push(cells.slice(index, index + definition.weekdays.length));
+  }
 
   const weekdayOccurrences = new Map<string, number>();
   const weekdayHeaders = definition.weekdays.map((name) => {
@@ -162,30 +218,47 @@ function MonthView({
         </h2>
       </div>
       <SegmentNav slug={slug} prev={prev} next={next} />
-      <div
-        className="grid gap-1"
-        style={{
-          gridTemplateColumns: `repeat(${definition.weekdays.length}, minmax(0, 1fr))`,
-        }}
-      >
-        {weekdayHeaders.map((weekday) => (
-          <div key={weekday.key} className="text-center text-xs font-medium text-muted-foreground">
-            {weekday.name}
-          </div>
-        ))}
-        {cells.map((cell) => (
-          <div
-            key={cell.key}
-            className={cn(
-              "aspect-square rounded-md border border-border flex items-center justify-center text-sm",
-              cell.day === null && "border-transparent",
-              cell.day != null && cell.day === highlightDay && "bg-primary text-primary-foreground"
-            )}
-          >
-            {cell.day ?? ""}
-          </div>
-        ))}
-      </div>
+      <table className="w-full table-fixed border-separate border-spacing-1">
+        <caption className="sr-only">
+          {month.name} {year}
+        </caption>
+        <thead>
+          <tr>
+            {weekdayHeaders.map((weekday) => (
+              <th key={weekday.key} scope="col" className="pb-1 text-center text-xs font-medium text-muted-foreground">
+                {weekday.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week) => (
+            <tr key={`week-${week[0]?.key}`}>
+              {week.map((cell) =>
+                cell.day == null ? (
+                  <td key={cell.key} aria-hidden="true" className="p-0" />
+                ) : (
+                  <td
+                    key={cell.key}
+                    className="p-0"
+                    aria-label={`${month.name} ${cell.day}, year ${year}`}
+                    aria-current={cell.day === highlightDay ? "date" : undefined}
+                  >
+                    <div
+                      className={cn(
+                        "flex aspect-square items-center justify-center rounded-md border border-border text-sm",
+                        cell.day === highlightDay && "bg-primary text-primary-foreground"
+                      )}
+                    >
+                      {cell.day}
+                    </div>
+                  </td>
+                )
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </PageContainer>
   );
 }

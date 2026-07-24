@@ -7,6 +7,7 @@ import { z } from "zod";
 import { calendarQueryOptions } from "@/api/calendar";
 import { deleteCalendar, putCalendar } from "@/api/generated/sdk.gen";
 import type { CalendarDefinition, CalendarResponse } from "@/api/generated/types.gen";
+import { CalendarLoadError } from "@/components/calendar/calendar-load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,13 +23,20 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { slugSchema } from "@/lib/calendar";
+import { MAX_CALENDAR_YEAR, MIN_CALENDAR_YEAR, parseCalendarSafeInteger, slugSchema } from "@/lib/calendar";
+
+const SAFE_INTEGER_MESSAGE = `Must be a whole number from ${MIN_CALENDAR_YEAR} to ${MAX_CALENDAR_YEAR}`;
+const safeIntegerSchema = z
+  .number()
+  .int(SAFE_INTEGER_MESSAGE)
+  .min(MIN_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE)
+  .max(MAX_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE);
 
 const monthSchema = z
   .object({
     name: z.string().min(1, "Required"),
-    days: z.number().int().min(1, "Must be at least 1"),
-    leap_days: z.number().int().nullable().optional(),
+    days: safeIntegerSchema.min(1, "Must be at least 1"),
+    leap_days: safeIntegerSchema.nullable().optional(),
   })
   .refine((month) => month.leap_days == null || month.leap_days >= month.days, {
     message: "Leap days must be at least the regular days",
@@ -38,7 +46,7 @@ const monthSchema = z
 const specialDaySchema = z.object({
   slug: slugSchema,
   name: z.string().min(1, "Required"),
-  after_month: z.number().int().min(0, "Cannot be negative"),
+  after_month: safeIntegerSchema.min(0, "Cannot be negative"),
   leap_only: z.boolean(),
 });
 
@@ -49,10 +57,10 @@ const formSchema = z
     months: z.array(monthSchema).min(1, "Add at least one month"),
     special_days: z.array(specialDaySchema),
     leap_enabled: z.boolean(),
-    leap_interval: z.number().int().min(1, "Must be at least 1"),
-    leap_start_year: z.number().int(),
-    default_year: z.number().int(),
-    default_month: z.number().int().min(1),
+    leap_interval: safeIntegerSchema.min(1, "Must be at least 1"),
+    leap_start_year: safeIntegerSchema,
+    default_year: safeIntegerSchema,
+    default_month: safeIntegerSchema.min(1),
   })
   .superRefine((values, context) => {
     if (values.default_month > values.months.length) {
@@ -107,6 +115,10 @@ function slugify(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function numericInputValue(value: string): number {
+  return parseCalendarSafeInteger(value) ?? Number.NaN;
 }
 
 function toFormValues(definition: CalendarDefinition | null): CalendarFormValues {
@@ -400,12 +412,11 @@ function CalendarEditorForm({
                       <Input
                         type="number"
                         min={1}
+                        max={MAX_CALENDAR_YEAR}
                         step={1}
                         {...field}
                         value={Number.isNaN(field.value) ? "" : field.value}
-                        onChange={(event) =>
-                          field.onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
-                        }
+                        onChange={(event) => field.onChange(numericInputValue(event.target.value))}
                       />
                     </FormControl>
                     <FormMessage />
@@ -422,10 +433,11 @@ function CalendarEditorForm({
                       <Input
                         type="number"
                         min={1}
+                        max={MAX_CALENDAR_YEAR}
                         step={1}
                         value={field.value ?? ""}
                         onChange={(event) =>
-                          field.onChange(event.target.value === "" ? null : Number(event.target.value))
+                          field.onChange(event.target.value === "" ? null : numericInputValue(event.target.value))
                         }
                       />
                     </FormControl>
@@ -533,12 +545,11 @@ function CalendarEditorForm({
                         <Input
                           type="number"
                           min={0}
+                          max={MAX_CALENDAR_YEAR}
                           step={1}
                           {...field}
                           value={Number.isNaN(field.value) ? "" : field.value}
-                          onChange={(event) =>
-                            field.onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
-                          }
+                          onChange={(event) => field.onChange(numericInputValue(event.target.value))}
                         />
                       </FormControl>
                       <FormMessage />
@@ -602,10 +613,10 @@ function CalendarEditorForm({
 
                       const interval = form.getValues("leap_interval");
                       const startYear = form.getValues("leap_start_year");
-                      if (!Number.isInteger(interval) || interval < 1) {
+                      if (!Number.isSafeInteger(interval) || interval < 1) {
                         form.setValue("leap_interval", 4);
                       }
-                      if (!Number.isInteger(startYear)) {
+                      if (!Number.isSafeInteger(startYear)) {
                         form.setValue("leap_start_year", 0);
                       }
                       form.clearErrors(["leap_interval", "leap_start_year"]);
@@ -629,12 +640,11 @@ function CalendarEditorForm({
                       <Input
                         type="number"
                         min={1}
+                        max={MAX_CALENDAR_YEAR}
                         step={1}
                         {...field}
                         value={Number.isNaN(field.value) ? "" : field.value}
-                        onChange={(event) =>
-                          field.onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
-                        }
+                        onChange={(event) => field.onChange(numericInputValue(event.target.value))}
                       />
                     </FormControl>
                     <FormMessage />
@@ -650,12 +660,12 @@ function CalendarEditorForm({
                     <FormControl>
                       <Input
                         type="number"
+                        min={MIN_CALENDAR_YEAR}
+                        max={MAX_CALENDAR_YEAR}
                         step={1}
                         {...field}
                         value={Number.isNaN(field.value) ? "" : field.value}
-                        onChange={(event) =>
-                          field.onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
-                        }
+                        onChange={(event) => field.onChange(numericInputValue(event.target.value))}
                       />
                     </FormControl>
                     <FormMessage />
@@ -680,12 +690,12 @@ function CalendarEditorForm({
                   <FormControl>
                     <Input
                       type="number"
+                      min={MIN_CALENDAR_YEAR}
+                      max={MAX_CALENDAR_YEAR}
                       step={1}
                       {...field}
                       value={Number.isNaN(field.value) ? "" : field.value}
-                      onChange={(event) =>
-                        field.onChange(event.target.value === "" ? Number.NaN : Number(event.target.value))
-                      }
+                      onChange={(event) => field.onChange(numericInputValue(event.target.value))}
                     />
                   </FormControl>
                   <FormMessage />
@@ -773,7 +783,7 @@ function ReorderButtons({
 
 export function CalendarSettingsCard({ campaignSlug }: { campaignSlug: string }) {
   const queryClient = useQueryClient();
-  const { data: calendar, isLoading } = useQuery(calendarQueryOptions(campaignSlug));
+  const { data: calendar, isError, isSuccess, refetch, isFetching } = useQuery(calendarQueryOptions(campaignSlug));
   const [editOpen, setEditOpen] = useState(false);
 
   const deleteMutation = useMutation({
@@ -786,7 +796,10 @@ export function CalendarSettingsCard({ campaignSlug }: { campaignSlug: string })
     onSuccess: () => queryClient.invalidateQueries(calendarQueryOptions(campaignSlug)),
   });
 
-  if (isLoading) return null;
+  if (isError) {
+    return <CalendarLoadError retry={refetch} isRetrying={isFetching} />;
+  }
+  if (!isSuccess) return null;
 
   return (
     <Card>
