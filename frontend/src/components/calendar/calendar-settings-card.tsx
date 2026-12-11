@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { calendarQueryOptions } from "@/api/calendar";
@@ -165,7 +165,7 @@ function CalendarEditorForm({
           )}
         />
 
-        <section className="space-y-3" aria-labelledby="calendar-weekdays-heading">
+        <section className="space-y-2" aria-labelledby="calendar-weekdays-heading">
           <div className="flex items-center justify-between gap-3">
             <h3 id="calendar-weekdays-heading" className="text-sm font-medium">
               Weekdays
@@ -198,11 +198,12 @@ function CalendarEditorForm({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
+                className="text-muted-foreground hover:text-destructive"
                 aria-label={`Remove weekday ${index + 1}`}
                 onClick={() => weekdays.remove(index)}
               >
-                Remove
+                <Trash2 />
               </Button>
             </div>
           ))}
@@ -213,7 +214,7 @@ function CalendarEditorForm({
           )}
         </section>
 
-        <section className="space-y-3" aria-labelledby="calendar-months-heading">
+        <section className="space-y-2" aria-labelledby="calendar-months-heading">
           <div className="flex items-center justify-between gap-3">
             <h3 id="calendar-months-heading" className="text-sm font-medium">
               Months
@@ -296,11 +297,12 @@ function CalendarEditorForm({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
+                  className="text-muted-foreground hover:text-destructive"
                   aria-label={`Remove month ${index + 1}`}
                   onClick={() => months.remove(index)}
                 >
-                  Remove
+                  <Trash2 />
                 </Button>
               </div>
             </div>
@@ -312,7 +314,7 @@ function CalendarEditorForm({
           )}
         </section>
 
-        <section className="space-y-3" aria-labelledby="calendar-special-days-heading">
+        <section className="space-y-2" aria-labelledby="calendar-special-days-heading">
           <div className="flex items-center justify-between gap-3">
             <h3 id="calendar-special-days-heading" className="text-sm font-medium">
               Special days
@@ -423,11 +425,12 @@ function CalendarEditorForm({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
+                    className="text-muted-foreground hover:text-destructive"
                     aria-label={`Remove special day ${index + 1}`}
                     onClick={() => specialDays.remove(index)}
                   >
-                    Remove
+                    <Trash2 />
                   </Button>
                 </div>
               </div>
@@ -590,27 +593,29 @@ function ReorderButtons({
   move: (from: number, to: number) => void;
 }) {
   return (
-    <fieldset className="flex flex-col">
+    <fieldset className="flex h-10 flex-col">
       <legend className="sr-only">Reorder {label}</legend>
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size="icon"
+        className="h-5 w-6 [&_svg]:size-3"
         disabled={index === 0}
         aria-label={`Move ${label} up`}
         onClick={() => move(index, index - 1)}
       >
-        <ArrowUp className="size-4" />
+        <ArrowUp />
       </Button>
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size="icon"
+        className="h-5 w-6 [&_svg]:size-3"
         disabled={index === count - 1}
         aria-label={`Move ${label} down`}
         onClick={() => move(index, index + 1)}
       >
-        <ArrowDown className="size-4" />
+        <ArrowDown />
       </Button>
     </fieldset>
   );
