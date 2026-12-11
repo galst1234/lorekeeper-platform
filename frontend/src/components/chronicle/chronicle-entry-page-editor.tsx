@@ -4,7 +4,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { calendarQueryOptions } from "@/api/calendar";
+import { calendarEntriesQueryKey, calendarQueryOptions } from "@/api/calendar";
 import type { ChronicleEntryDetailResponse } from "@/api/generated";
 import { createChronicleEntry, patchChronicleEntry } from "@/api/generated";
 import {
@@ -208,6 +208,7 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
       return { savedEntry: data, advanceCurrentDate };
     },
     onSuccess: async ({ savedEntry, advanceCurrentDate }) => {
+      await queryClient.invalidateQueries({ queryKey: calendarEntriesQueryKey(campaignSlug) });
       if (advanceCurrentDate) {
         await queryClient.invalidateQueries(calendarQueryOptions(campaignSlug));
       }

@@ -1,4 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+import { getCalendarEntriesOptions } from "@/api/generated/@tanstack/react-query.gen";
 import type { CalendarDefinition } from "@/api/generated/types.gen";
+import { CalendarEntriesStatus } from "@/components/calendar/calendar-entries-status";
+import { CalendarEntryLinks } from "@/components/calendar/calendar-entry-links";
 import { CalendarHeader } from "@/components/calendar/calendar-navigation";
 import { PageContainer } from "@/components/layout/page-container";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +36,12 @@ export function SpecialDayView({
   const resolved = resolveYear(definition, year);
   const index = resolved.segments.findIndex((segment) => segment.kind === "special" && segment.slug === slugValue);
   const occurs = index >= 0;
+  const segment = resolved.segments[index];
+  const day = segment?.kind === "special" ? segment.day : 0;
+  const entriesQuery = useQuery({
+    ...getCalendarEntriesOptions({ path: { slug }, query: { start_day: day, end_day: day } }),
+    enabled: occurs,
+  });
   const neighbors = occurs ? getSegmentNeighbors(definition, year, index) : null;
 
   const describeSlot = (afterMonth: number): string => {
@@ -74,6 +84,24 @@ export function SpecialDayView({
           )}
           {special?.leap_only && <p>Occurs only in leap years.</p>}
           {!occurs && <p>This day does not occur in {year}.</p>}
+          {occurs && (
+            <>
+              <CalendarEntriesStatus
+                isPending={entriesQuery.isPending}
+                isError={entriesQuery.isError}
+                isFetching={entriesQuery.isFetching}
+                retry={() => entriesQuery.refetch()}
+              />
+              <CalendarEntryLinks
+                entries={entriesQuery.data?.chronicle_entries ?? []}
+                slug={slug}
+                definition={definition}
+              />
+              {entriesQuery.isSuccess && entriesQuery.data.chronicle_entries.length === 0 && (
+                <p>No chronicle entries on this day.</p>
+              )}
+            </>
+          )}
         </CardContent>
       </Card>
     </PageContainer>

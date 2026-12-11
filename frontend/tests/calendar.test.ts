@@ -3,6 +3,7 @@ import test from "node:test";
 import type { CalendarDefinition } from "../src/api/generated/types.gen.ts";
 import type { MonthDate, ResolvedSegment, SpecialDate } from "../src/lib/calendar.ts";
 import * as calendar from "../src/lib/calendar.ts";
+import { entriesCoveringDay } from "../src/lib/calendar-entries.ts";
 import {
   calendarFormSchema,
   currentDatePickerState,
@@ -12,6 +13,20 @@ import {
   toFormValues,
   validationPath,
 } from "../src/lib/calendar-settings.ts";
+
+test("calendar entries cover inclusive endpoints and preserve server ordering", () => {
+  const entries = [
+    { slug: "spanning", in_world_date: { start_day: -2, end_day: 2 } },
+    { slug: "single", in_world_date: { start_day: 0, end_day: 0 } },
+    { slug: "later", in_world_date: { start_day: 2, end_day: 4 } },
+  ];
+  assert.deepEqual(entriesCoveringDay(entries, -3), []);
+  assert.deepEqual(entriesCoveringDay(entries, -2), [entries[0]]);
+  assert.deepEqual(entriesCoveringDay(entries, 0), [entries[0], entries[1]]);
+  assert.deepEqual(entriesCoveringDay(entries, 2), [entries[0], entries[2]]);
+  assert.deepEqual(entriesCoveringDay(entries, 5), []);
+  assert.deepEqual(entriesCoveringDay([], 0), []);
+});
 
 const dateRangeLabels: [MonthDate | SpecialDate, MonthDate | SpecialDate, string][] = [
   [{ year: 1372, month: 3, day: 3 }, { year: 1372, month: 3, day: 3 }, "Ches 3, 1372"],

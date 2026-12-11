@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { calendarQueryOptions } from "@/api/calendar";
+import { calendarEntriesQueryKey, calendarQueryOptions } from "@/api/calendar";
 import type { ChronicleEntryDetailResponse } from "@/api/generated";
 import { deleteChronicleEntryMutation, listChronicleEntriesQueryKey } from "@/api/generated/@tanstack/react-query.gen";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
@@ -34,6 +34,7 @@ export function ChronicleEntryInfo({ entry, campaignSlug }: ChronicleEntryInfoPr
   const deleteMutation = useMutation({
     ...deleteChronicleEntryMutation(),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: calendarEntriesQueryKey(campaignSlug) });
       await queryClient.invalidateQueries({ queryKey: listChronicleEntriesQueryKey({ path: { slug: campaignSlug } }) });
       await router.navigate({ to: "/campaigns/$slug/chronicle", params: { slug: campaignSlug } });
     },
