@@ -123,6 +123,18 @@ def test_rejects_leap_interval_below_one() -> None:
         CalendarDefinition.model_validate(_base() | {"leap": {"interval": 0, "start_year": 0}})
 
 
+@pytest.mark.parametrize("interval", [1, 1_000_000_000])
+def test_allows_leap_interval_at_bounds(interval: int) -> None:
+    definition = CalendarDefinition.model_validate(_base() | {"leap": {"interval": interval, "start_year": 0}})
+    assert definition.leap is not None
+    assert definition.leap.interval == interval
+
+
+def test_rejects_leap_interval_above_maximum() -> None:
+    with pytest.raises(ValidationError):
+        CalendarDefinition.model_validate(_base() | {"leap": {"interval": 1_000_000_001, "start_year": 0}})
+
+
 def test_rejects_invalid_slug_pattern() -> None:
     data = _base()
     data["special_days"] = [{"slug": "Bad Slug", "name": "A", "after_month": 1}]

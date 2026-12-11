@@ -9,6 +9,7 @@ MAX_MONTHS: Final = 100
 MAX_SPECIAL_DAYS: Final = 100
 MAX_DAYS_PER_MONTH: Final = 1500
 MAX_TIMELINE_START_YEAR_MAGNITUDE: Final = 1_000_000_000
+MAX_LEAP_INTERVAL: Final = 1_000_000_000
 SUPPORTED_YEAR_RADIUS: Final = 1_000_000
 
 _SlugStr = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*\z", max_length=MAX_NAME_LENGTH)]
@@ -31,7 +32,7 @@ CALENDAR_DEFINITION_EXAMPLE: dict = {
 class LeapRule(BaseModel):
     model_config = ConfigDict(json_schema_extra={"example": {"interval": 4, "start_year": 0}})
 
-    interval: int = Field(ge=1)
+    interval: int = Field(ge=1, le=MAX_LEAP_INTERVAL)
     start_year: int = Field(ge=-MAX_TIMELINE_START_YEAR_MAGNITUDE, le=MAX_TIMELINE_START_YEAR_MAGNITUDE)
 
 
