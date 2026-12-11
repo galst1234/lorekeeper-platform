@@ -15,8 +15,7 @@ _VALID_DEFINITION = {
     "months": [{"name": "Hammer", "days": 30}],
     "special_days": [],
     "leap": None,
-    "default_year": 1372,
-    "default_month": 1,
+    "timeline_start_year": 1372,
 }
 
 

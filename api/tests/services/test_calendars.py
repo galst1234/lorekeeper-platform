@@ -18,8 +18,7 @@ def _definition(name: str = "Cal") -> CalendarDefinition:
             "months": [{"name": "One", "days": 10}],
             "special_days": [],
             "leap": None,
-            "default_year": 1,
-            "default_month": 1,
+            "timeline_start_year": 1,
         }
     )
 

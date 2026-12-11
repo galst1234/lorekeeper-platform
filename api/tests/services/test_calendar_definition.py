@@ -12,8 +12,7 @@ def _base() -> dict:
         "months": [{"name": "One", "days": 30}, {"name": "Two", "days": 28, "leap_days": 29}],
         "special_days": [],
         "leap": {"interval": 4, "start_year": 0},
-        "default_year": 1,
-        "default_month": 1,
+        "timeline_start_year": 1,
     }
 
 
@@ -22,35 +21,39 @@ def test_valid_definition_parses() -> None:
     assert definition.months[1].leap_days == 29
 
 
-def test_allows_regular_month_with_366_days() -> None:
+@pytest.mark.parametrize("days", [1, 1500])
+def test_allows_regular_month_at_day_bounds(days: int) -> None:
     data = _base()
-    data["months"] = [{"name": "Long Month", "days": 366}]
+    data["months"] = [{"name": "Long Month", "days": days}]
 
     definition = CalendarDefinition.model_validate(data)
 
-    assert definition.months[0].days == 366
+    assert definition.months[0].days == days
 
 
-def test_allows_leap_month_with_366_days() -> None:
+@pytest.mark.parametrize("days,leap_days", [(1, 1), (1, 1500), (1500, 1500)])
+def test_allows_leap_month_at_day_bounds(days: int, leap_days: int) -> None:
     data = _base()
-    data["months"] = [{"name": "Long Month", "days": 365, "leap_days": 366}]
+    data["months"] = [{"name": "Long Month", "days": days, "leap_days": leap_days}]
 
     definition = CalendarDefinition.model_validate(data)
 
-    assert definition.months[0].leap_days == 366
+    assert definition.months[0].leap_days == leap_days
 
 
-def test_rejects_regular_month_with_367_days() -> None:
+@pytest.mark.parametrize("days", [0, 1501])
+def test_rejects_regular_month_outside_day_bounds(days: int) -> None:
     data = _base()
-    data["months"] = [{"name": "Too Long", "days": 367}]
+    data["months"] = [{"name": "Invalid Month", "days": days}]
 
     with pytest.raises(ValidationError):
         CalendarDefinition.model_validate(data)
 
 
-def test_rejects_leap_month_with_367_days() -> None:
+@pytest.mark.parametrize("leap_days", [0, 1501])
+def test_rejects_leap_month_outside_day_bounds(leap_days: int) -> None:
     data = _base()
-    data["months"] = [{"name": "Too Long", "days": 366, "leap_days": 367}]
+    data["months"] = [{"name": "Invalid Month", "days": 1, "leap_days": leap_days}]
 
     with pytest.raises(ValidationError):
         CalendarDefinition.model_validate(data)
@@ -120,11 +123,6 @@ def test_rejects_leap_interval_below_one() -> None:
         CalendarDefinition.model_validate(_base() | {"leap": {"interval": 0, "start_year": 0}})
 
 
-def test_rejects_default_month_out_of_range() -> None:
-    with pytest.raises(ValidationError):
-        CalendarDefinition.model_validate(_base() | {"default_month": 3})
-
-
 def test_rejects_invalid_slug_pattern() -> None:
     data = _base()
     data["special_days"] = [{"slug": "Bad Slug", "name": "A", "after_month": 1}]
@@ -132,5 +130,90 @@ def test_rejects_invalid_slug_pattern() -> None:
         CalendarDefinition.model_validate(data)
 
 
-def test_negative_default_year_is_allowed() -> None:
-    assert CalendarDefinition.model_validate(_base() | {"default_year": -50}).default_year == -50
+@pytest.mark.parametrize("field", ["timeline_start_year", "leap.start_year"])
+@pytest.mark.parametrize("year", [-1_000_000_000, -50, 0, 1_000_000_000])
+def test_allows_year_at_bounds(field: str, year: int) -> None:
+    data = _base()
+    if field == "timeline_start_year":
+        data[field] = year
+    else:
+        data["leap"]["start_year"] = year
+
+    definition = CalendarDefinition.model_validate(data)
+
+    if field == "timeline_start_year":
+        assert definition.timeline_start_year == year
+    else:
+        assert definition.leap is not None
+        assert definition.leap.start_year == year
+
+
+@pytest.mark.parametrize("field", ["timeline_start_year", "leap.start_year"])
+@pytest.mark.parametrize("year", [-1_000_000_001, 1_000_000_001])
+def test_rejects_year_outside_bounds(field: str, year: int) -> None:
+    data = _base()
+    if field == "timeline_start_year":
+        data[field] = year
+    else:
+        data["leap"]["start_year"] = year
+
+    with pytest.raises(ValidationError):
+        CalendarDefinition.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    "field", ["name", "weekdays", "months", "special_day_name", "special_day_slug", "special_days"]
+)
+@pytest.mark.parametrize("length", [100, 101])
+def test_resource_budget_boundaries(field: str, length: int) -> None:
+    data = _base()
+    if field == "name":
+        data["name"] = "A" * length
+    elif field == "weekdays":
+        data["weekdays"] = ["A"] * length
+    elif field == "months":
+        data["months"] = [{"name": "A", "days": 1}] * length
+    elif field == "special_days":
+        data["special_days"] = [
+            {"slug": f"festival-{ordinal}", "name": "Festival", "after_month": 0} for ordinal in range(length)
+        ]
+    else:
+        data["special_days"] = [{"slug": "festival", "name": "Festival", "after_month": 0}]
+        special_day_field = "name" if field == "special_day_name" else "slug"
+        data["special_days"][0][special_day_field] = "a" * length
+
+    if length == 100:
+        CalendarDefinition.model_validate(data)
+    else:
+        with pytest.raises(ValidationError):
+            CalendarDefinition.model_validate(data)
+
+
+@pytest.mark.parametrize("field", ["weekday_label", "month_name"])
+@pytest.mark.parametrize("length", [100, 101])
+def test_nested_name_length_boundaries(field: str, length: int) -> None:
+    data = _base()
+    if field == "weekday_label":
+        data["weekdays"] = ["A" * length]
+    else:
+        data["months"][0]["name"] = "A" * length
+
+    if length == 100:
+        CalendarDefinition.model_validate(data)
+    else:
+        with pytest.raises(ValidationError):
+            CalendarDefinition.model_validate(data)
+
+
+def test_timeline_start_year_is_required() -> None:
+    data = _base()
+    del data["timeline_start_year"]
+    with pytest.raises(ValidationError):
+        CalendarDefinition.model_validate(data)
+
+
+def test_definition_fields_replace_defaults_with_timeline_start_year() -> None:
+    definition = CalendarDefinition.model_validate(_base())
+    assert "timeline_start_year" in definition.model_dump()
+    assert "default_year" not in definition.model_dump()
+    assert "default_month" not in definition.model_dump()

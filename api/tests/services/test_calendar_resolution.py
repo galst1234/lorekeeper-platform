@@ -44,8 +44,7 @@ def _harptos() -> CalendarDefinition:
                 },
             ],
             "leap": {"interval": 4, "start_year": 0},
-            "default_year": 1372,
-            "default_month": 1,
+            "timeline_start_year": 1372,
         }
     )
 
@@ -75,8 +74,7 @@ def _gregorian() -> CalendarDefinition:
             ],
             "special_days": [],
             "leap": {"interval": 4, "start_year": 0},
-            "default_year": 2024,
-            "default_month": 1,
+            "timeline_start_year": 2024,
         }
     )
 
@@ -165,8 +163,7 @@ def test_no_leap_rule_is_never_leap() -> None:
             "months": [{"name": "M", "days": 10}],
             "special_days": [],
             "leap": None,
-            "default_year": 1,
-            "default_month": 1,
+            "timeline_start_year": 1,
         }
     )
     assert is_leap_year(definition, 4) is False

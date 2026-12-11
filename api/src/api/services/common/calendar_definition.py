@@ -3,10 +3,16 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 CURRENT_SCHEMA_VERSION = 1
-MAX_DAYS_PER_MONTH: Final = 366
+MAX_NAME_LENGTH: Final = 100
+MAX_WEEKDAYS: Final = 100
+MAX_MONTHS: Final = 100
+MAX_SPECIAL_DAYS: Final = 100
+MAX_DAYS_PER_MONTH: Final = 1500
+MAX_TIMELINE_START_YEAR_MAGNITUDE: Final = 1_000_000_000
+SUPPORTED_YEAR_RADIUS: Final = 1_000_000
 
-_SlugStr = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*\z")]
-_NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+_SlugStr = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*\z", max_length=MAX_NAME_LENGTH)]
+_NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME_LENGTH)]
 
 CALENDAR_DEFINITION_EXAMPLE: dict = {
     "schema_version": 1,
@@ -18,8 +24,7 @@ CALENDAR_DEFINITION_EXAMPLE: dict = {
         {"slug": "shieldmeet", "name": "Shieldmeet", "after_month": 1, "leap_only": True},
     ],
     "leap": {"interval": 4, "start_year": 0},
-    "default_year": 1372,
-    "default_month": 1,
+    "timeline_start_year": 1372,
 }
 
 
@@ -27,7 +32,7 @@ class LeapRule(BaseModel):
     model_config = ConfigDict(json_schema_extra={"example": {"interval": 4, "start_year": 0}})
 
     interval: int = Field(ge=1)
-    start_year: int
+    start_year: int = Field(ge=-MAX_TIMELINE_START_YEAR_MAGNITUDE, le=MAX_TIMELINE_START_YEAR_MAGNITUDE)
 
 
 class CalendarMonth(BaseModel):
@@ -60,19 +65,15 @@ class CalendarDefinition(BaseModel):
 
     schema_version: Literal[1]
     name: _NonEmptyStr
-    weekdays: list[_NonEmptyStr] = Field(min_length=1)
-    months: list[CalendarMonth] = Field(min_length=1)
-    special_days: list[SpecialDay] = Field(default_factory=list)
+    weekdays: list[_NonEmptyStr] = Field(min_length=1, max_length=MAX_WEEKDAYS)
+    months: list[CalendarMonth] = Field(min_length=1, max_length=MAX_MONTHS)
+    special_days: list[SpecialDay] = Field(default_factory=list, max_length=MAX_SPECIAL_DAYS)
     leap: LeapRule | None = None
-    default_year: int
-    default_month: int = Field(ge=1)
+    timeline_start_year: int = Field(ge=-MAX_TIMELINE_START_YEAR_MAGNITUDE, le=MAX_TIMELINE_START_YEAR_MAGNITUDE)
 
     @model_validator(mode="after")
     def _cross_field_rules(self) -> CalendarDefinition:
         month_count = len(self.months)
-        if self.default_month > month_count:
-            raise ValueError("default_month must be within 1..len(months)")
-
         slugs = [special_day.slug for special_day in self.special_days]
         if len(slugs) != len(set(slugs)):
             raise ValueError("special_days slugs must be unique")
