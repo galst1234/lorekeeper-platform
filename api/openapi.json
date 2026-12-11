@@ -2070,6 +2070,158 @@
         }
       }
     },
+    "/api/v1/campaigns/{slug}/calendar": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Get Calendar",
+        "operationId": "get_calendar",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Put Calendar",
+        "operationId": "put_calendar",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarUpsert"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Delete Calendar",
+        "operationId": "delete_calendar",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{slug}/members": {
       "get": {
         "tags": [
@@ -2246,6 +2398,309 @@
           "file"
         ],
         "title": "Body_upload_location_image"
+      },
+      "CalendarDefinition": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "weekdays": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Weekdays"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarMonth"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Months"
+          },
+          "special_days": {
+            "items": {
+              "$ref": "#/components/schemas/SpecialDay"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Special Days"
+          },
+          "leap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeapRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timeline_start_year": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Timeline Start Year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "weekdays",
+          "months",
+          "timeline_start_year"
+        ],
+        "title": "CalendarDefinition",
+        "example": {
+          "leap": {
+            "interval": 4,
+            "start_year": 0
+          },
+          "months": [
+            {
+              "days": 30,
+              "name": "Hammer"
+            },
+            {
+              "days": 30,
+              "name": "Alturiak"
+            }
+          ],
+          "name": "Calendar of Harptos",
+          "schema_version": 1,
+          "special_days": [
+            {
+              "after_month": 1,
+              "leap_only": false,
+              "name": "Midsummer",
+              "slug": "midsummer"
+            },
+            {
+              "after_month": 1,
+              "leap_only": true,
+              "name": "Shieldmeet",
+              "slug": "shieldmeet"
+            }
+          ],
+          "timeline_start_year": 1372,
+          "weekdays": [
+            "1st",
+            "2nd",
+            "3rd",
+            "4th",
+            "5th",
+            "6th",
+            "7th",
+            "8th",
+            "9th",
+            "10th"
+          ]
+        }
+      },
+      "CalendarMonth": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "days": {
+            "type": "integer",
+            "maximum": 1500.0,
+            "minimum": 1.0,
+            "title": "Days"
+          },
+          "leap_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1500.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leap Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "days"
+        ],
+        "title": "CalendarMonth",
+        "example": {
+          "days": 28,
+          "leap_days": 29,
+          "name": "February"
+        }
+      },
+      "CalendarResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/CalendarDefinition"
+          },
+          "current_day": {
+            "type": "integer",
+            "title": "Current Day"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "definition",
+          "current_day",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CalendarResponse",
+        "example": {
+          "created_at": "2024-01-15T10:00:00Z",
+          "current_day": 30,
+          "definition": {
+            "leap": {
+              "interval": 4,
+              "start_year": 0
+            },
+            "months": [
+              {
+                "days": 30,
+                "name": "Hammer"
+              },
+              {
+                "days": 30,
+                "name": "Alturiak"
+              }
+            ],
+            "name": "Calendar of Harptos",
+            "schema_version": 1,
+            "special_days": [
+              {
+                "after_month": 1,
+                "leap_only": false,
+                "name": "Midsummer",
+                "slug": "midsummer"
+              },
+              {
+                "after_month": 1,
+                "leap_only": true,
+                "name": "Shieldmeet",
+                "slug": "shieldmeet"
+              }
+            ],
+            "timeline_start_year": 1372,
+            "weekdays": [
+              "1st",
+              "2nd",
+              "3rd",
+              "4th",
+              "5th",
+              "6th",
+              "7th",
+              "8th",
+              "9th",
+              "10th"
+            ]
+          },
+          "id": "b5d3c2e1-f406-489a-bcde-f01234567890",
+          "updated_at": "2024-01-15T10:00:00Z"
+        }
+      },
+      "CalendarUpsert": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/CalendarDefinition"
+          },
+          "current_day": {
+            "type": "integer",
+            "title": "Current Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "definition",
+          "current_day"
+        ],
+        "title": "CalendarUpsert",
+        "example": {
+          "current_day": 30,
+          "definition": {
+            "leap": {
+              "interval": 4,
+              "start_year": 0
+            },
+            "months": [
+              {
+                "days": 30,
+                "name": "Hammer"
+              },
+              {
+                "days": 30,
+                "name": "Alturiak"
+              }
+            ],
+            "name": "Calendar of Harptos",
+            "schema_version": 1,
+            "special_days": [
+              {
+                "after_month": 1,
+                "leap_only": false,
+                "name": "Midsummer",
+                "slug": "midsummer"
+              },
+              {
+                "after_month": 1,
+                "leap_only": true,
+                "name": "Shieldmeet",
+                "slug": "shieldmeet"
+              }
+            ],
+            "timeline_start_year": 1372,
+            "weekdays": [
+              "1st",
+              "2nd",
+              "3rd",
+              "4th",
+              "5th",
+              "6th",
+              "7th",
+              "8th",
+              "9th",
+              "10th"
+            ]
+          }
+        }
       },
       "CampaignResponse": {
         "properties": {
@@ -3032,6 +3487,32 @@
           "slug": "curse-of-strahd-a1b2c3d4"
         }
       },
+      "LeapRule": {
+        "properties": {
+          "interval": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Interval"
+          },
+          "start_year": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Start Year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "interval",
+          "start_year"
+        ],
+        "title": "LeapRule",
+        "example": {
+          "interval": 4,
+          "start_year": 0
+        }
+      },
       "LocationResponse": {
         "properties": {
           "id": {
@@ -3428,6 +3909,45 @@
           "display_name": "The Dungeon Master"
         }
       },
+      "SpecialDay": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\z",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "after_month": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "After Month"
+          },
+          "leap_only": {
+            "type": "boolean",
+            "title": "Leap Only",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "after_month"
+        ],
+        "title": "SpecialDay",
+        "example": {
+          "after_month": 7,
+          "leap_only": false,
+          "name": "Midsummer",
+          "slug": "midsummer"
+        }
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -3583,6 +4103,10 @@
     {
       "name": "Chronicle",
       "description": "Chronicle entries \u2014 the campaign's session-by-session narrative record."
+    },
+    {
+      "name": "Calendar",
+      "description": "In-world calendar configuration and browsing for a campaign."
     },
     {
       "name": "Members",

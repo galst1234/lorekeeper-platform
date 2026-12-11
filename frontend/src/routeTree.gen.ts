@@ -17,6 +17,7 @@ import { Route as CampaignsSlugRouteImport } from './routes/campaigns.$slug'
 import { Route as CampaignsNewRouteImport } from './routes/campaigns.new'
 import { Route as LoginResetPasswordRouteImport } from './routes/login_.reset-password'
 import { Route as CampaignsSlugIndexRouteImport } from './routes/campaigns.$slug.index'
+import { Route as CampaignsSlugCalendarRouteImport } from './routes/campaigns.$slug.calendar'
 import { Route as CampaignsSlugEditRouteImport } from './routes/campaigns.$slug.edit'
 import { Route as CampaignsSlugSettingsRouteImport } from './routes/campaigns.$slug.settings'
 import { Route as LoginCallbackProviderRouteImport } from './routes/login_.callback.$provider'
@@ -76,6 +77,11 @@ const LoginResetPasswordRoute = LoginResetPasswordRouteImport.update({
 const CampaignsSlugIndexRoute = CampaignsSlugIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => CampaignsSlugRoute,
+} as any)
+const CampaignsSlugCalendarRoute = CampaignsSlugCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
   getParentRoute: () => CampaignsSlugRoute,
 } as any)
 const CampaignsSlugEditRoute = CampaignsSlugEditRouteImport.update({
@@ -202,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/campaigns/$slug': typeof CampaignsSlugRouteWithChildren
   '/campaigns/new': typeof CampaignsNewRoute
   '/login/reset-password': typeof LoginResetPasswordRoute
+  '/campaigns/$slug/calendar': typeof CampaignsSlugCalendarRoute
   '/campaigns/$slug/edit': typeof CampaignsSlugEditRoute
   '/campaigns/$slug/settings': typeof CampaignsSlugSettingsRoute
   '/login/callback/$provider': typeof LoginCallbackProviderRoute
@@ -231,6 +238,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/campaigns/new': typeof CampaignsNewRoute
   '/login/reset-password': typeof LoginResetPasswordRoute
+  '/campaigns/$slug/calendar': typeof CampaignsSlugCalendarRoute
   '/campaigns/$slug/edit': typeof CampaignsSlugEditRoute
   '/campaigns/$slug/settings': typeof CampaignsSlugSettingsRoute
   '/login/callback/$provider': typeof LoginCallbackProviderRoute
@@ -262,6 +270,7 @@ export interface FileRoutesById {
   '/campaigns/$slug': typeof CampaignsSlugRouteWithChildren
   '/campaigns/new': typeof CampaignsNewRoute
   '/login_/reset-password': typeof LoginResetPasswordRoute
+  '/campaigns/$slug/calendar': typeof CampaignsSlugCalendarRoute
   '/campaigns/$slug/edit': typeof CampaignsSlugEditRoute
   '/campaigns/$slug/settings': typeof CampaignsSlugSettingsRoute
   '/login_/callback/$provider': typeof LoginCallbackProviderRoute
@@ -294,6 +303,7 @@ export interface FileRouteTypes {
     | '/campaigns/$slug'
     | '/campaigns/new'
     | '/login/reset-password'
+    | '/campaigns/$slug/calendar'
     | '/campaigns/$slug/edit'
     | '/campaigns/$slug/settings'
     | '/login/callback/$provider'
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/campaigns/new'
     | '/login/reset-password'
+    | '/campaigns/$slug/calendar'
     | '/campaigns/$slug/edit'
     | '/campaigns/$slug/settings'
     | '/login/callback/$provider'
@@ -353,6 +364,7 @@ export interface FileRouteTypes {
     | '/campaigns/$slug'
     | '/campaigns/new'
     | '/login_/reset-password'
+    | '/campaigns/$slug/calendar'
     | '/campaigns/$slug/edit'
     | '/campaigns/$slug/settings'
     | '/login_/callback/$provider'
@@ -444,6 +456,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/campaigns/$slug/'
       preLoaderRoute: typeof CampaignsSlugIndexRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/calendar': {
+      id: '/campaigns/$slug/calendar'
+      path: '/calendar'
+      fullPath: '/campaigns/$slug/calendar'
+      preLoaderRoute: typeof CampaignsSlugCalendarRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
     '/campaigns/$slug/edit': {
@@ -590,6 +609,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface CampaignsSlugRouteChildren {
+  CampaignsSlugCalendarRoute: typeof CampaignsSlugCalendarRoute
   CampaignsSlugEditRoute: typeof CampaignsSlugEditRoute
   CampaignsSlugSettingsRoute: typeof CampaignsSlugSettingsRoute
   CampaignsSlugIndexRoute: typeof CampaignsSlugIndexRoute
@@ -612,6 +632,7 @@ interface CampaignsSlugRouteChildren {
 }
 
 const CampaignsSlugRouteChildren: CampaignsSlugRouteChildren = {
+  CampaignsSlugCalendarRoute: CampaignsSlugCalendarRoute,
   CampaignsSlugEditRoute: CampaignsSlugEditRoute,
   CampaignsSlugSettingsRoute: CampaignsSlugSettingsRoute,
   CampaignsSlugIndexRoute: CampaignsSlugIndexRoute,

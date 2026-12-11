@@ -1,4 +1,5 @@
 from api.models.campaign import Campaign
+from api.models.campaign_calendar import CampaignCalendar
 from api.models.character import Character, CharacterType
 from api.models.chronicle_entry import ChronicleEntry
 from api.models.common.campaign_entity import CampaignEntityBase
@@ -9,6 +10,7 @@ from api.models.user import User, UserAuthMethod
 
 __all__ = [
     "Campaign",
+    "CampaignCalendar",
     "CampaignEntityBase",
     "CampaignMember",
     "Character",

@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { LayoutDashboard, MapPin, Menu, ScrollText, Settings, Swords, Users } from "lucide-react";
+import { CalendarDays, LayoutDashboard, MapPin, Menu, ScrollText, Settings, Swords, Users } from "lucide-react";
 import { useState } from "react";
 import {
   getCampaignOptions,
@@ -64,6 +64,7 @@ export function CampaignShell({ slug, children }: CampaignShellProps) {
         label="Locations"
         badge={locations.length}
       />
+      <NavItem to="/campaigns/$slug/calendar" params={{ slug }} icon={CalendarDays} label="Calendar" />
       <Separator className="my-2" />
       {isGm && <NavItem to="/campaigns/$slug/settings" params={{ slug }} icon={Settings} label="Settings" exact />}
     </>

@@ -6,33 +6,19 @@ This file provides guidance to AI coding agents (Claude Code, Codex, etc.) worki
 
 ## Repo layout
 
-Three independent projects, each with its own dependency manifest and lockfile:
-
-- `frontend/` — React 19 + TanStack Router/Query SPA (Vite, Tailwind v4 + shadcn/ui). npm.
-- `api/` — FastAPI backend: SQLAlchemy async/asyncpg + Alembic migrations, SuperTokens auth. `uv` + Python >=3.14.
-- `agent/` — separate FastAPI service for agent tooling. `uv` + Python >=3.14.
+Three independent projects — `frontend/`, `api/`, `agent/` — each with its own dependency manifest and lockfile.
 
 Nested `CLAUDE.md` (and their linked `AGENTS.md`) files exist closer to the code they govern and take precedence for their subtree — notably `frontend/CLAUDE.md` (component/page conventions), `api/tests/CLAUDE.md` (router and service test conventions), `api/src/api/routers/CLAUDE.md` (router package structure, OpenAPI documentation requirements), `api/src/api/models/CLAUDE.md` (model registration), and `api/migrations/CLAUDE.md` (Alembic migration rules).
 Each `CLAUDE.md` file has a `AGENTS.md` symlink next to it for other agents to read.
 
 ## Commands
 
-**Frontend** (run from `frontend/`):
-- `npm run dev` — dev server (runs `generate:api` first)
-- `npm run build` — typecheck (`tsc -b`) + production build
-- `npm run lint` / `npm run lint:fix` — Biome
-- `npm run generate:api` — regenerate `src/api/generated/` (hey-api client) from `api/openapi.json`; also runs `sync:spec` first
-- No test suite currently exists for `frontend/`.
+Standard invocations (`npm run <script>` in `frontend/`, `uv run <tool>` in `api/`/`agent/`) work as expected; the manifests list them. Non-obvious ones:
 
-**API / agent** (run from `api/` or `agent/`, via `uv run`):
-- `uv run ruff check .` — lint
-- `uv run ty check .` — type check
-- `uv run pytest` — run tests (`api/` only; `agent/` has no test suite yet)
-- `uv run pytest tests/path/to/test_file.py::test_name` — run a single test
+- `frontend/`: only `npm run test:calendar` (`node --test`); not run in CI.
+- `agent/`: no test suite currently exists.
 - `api/` only: `uv run python scripts/export_openapi_schema.py` — regenerate `api/openapi.json`; **required after any route/schema change** (CI fails on drift), and the frontend's generated client depends on it being current
 - `api/` only: `alembic revision --autogenerate -m "description"` — create a migration (never hand-write migration files except for data backfills or multistep NOT NULL additions; see `api/migrations/CLAUDE.md`)
-
-CI (`.github/workflows/ci.yml`) path-filters per project and runs: Ruff + Ty + Pytest + OpenAPI-drift check for `api/`; Ruff + Ty for `agent/`; Biome for `frontend/`.
 
 ## Architecture
 
