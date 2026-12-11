@@ -133,7 +133,7 @@ export function MonthView({
                     >
                       <div
                         className={cn(
-                          "flex min-h-28 min-w-0 flex-col gap-1 p-2 text-sm",
+                          "flex aspect-square min-w-0 flex-col gap-1 p-2 text-sm",
                           cell.day === highlightDay && "bg-accent text-accent-foreground",
                           cell.day === currentDay && "bg-primary/5 ring-1 ring-inset ring-primary/40"
                         )}
