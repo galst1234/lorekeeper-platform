@@ -9,43 +9,38 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as OnboardingRouteImport } from './routes/onboarding'
-import { Route as LogoutRouteImport } from './routes/logout'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as LoginResetPasswordRouteImport } from './routes/login_.reset-password'
-import { Route as CampaignsNewRouteImport } from './routes/campaigns.new'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as LogoutRouteImport } from './routes/logout'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as CampaignsSlugRouteImport } from './routes/campaigns.$slug'
+import { Route as CampaignsNewRouteImport } from './routes/campaigns.new'
+import { Route as LoginResetPasswordRouteImport } from './routes/login_.reset-password'
 import { Route as CampaignsSlugIndexRouteImport } from './routes/campaigns.$slug.index'
-import { Route as LoginCallbackProviderRouteImport } from './routes/login_.callback.$provider'
-import { Route as CampaignsSlugSettingsRouteImport } from './routes/campaigns.$slug.settings'
 import { Route as CampaignsSlugEditRouteImport } from './routes/campaigns.$slug.edit'
-import { Route as CampaignsSlugLocationsIndexRouteImport } from './routes/campaigns.$slug.locations.index'
-import { Route as CampaignsSlugItemsIndexRouteImport } from './routes/campaigns.$slug.items.index'
-import { Route as CampaignsSlugChronicleIndexRouteImport } from './routes/campaigns.$slug.chronicle.index'
+import { Route as CampaignsSlugSettingsRouteImport } from './routes/campaigns.$slug.settings'
+import { Route as LoginCallbackProviderRouteImport } from './routes/login_.callback.$provider'
 import { Route as CampaignsSlugCharactersIndexRouteImport } from './routes/campaigns.$slug.characters.index'
-import { Route as CampaignsSlugInvitesInviteCodeRouteImport } from './routes/campaigns_.$slug.invites.$inviteCode'
-import { Route as CampaignsSlugLocationsNewRouteImport } from './routes/campaigns.$slug.locations.new'
-import { Route as CampaignsSlugLocationsLocationSlugRouteImport } from './routes/campaigns.$slug.locations.$locationSlug'
-import { Route as CampaignsSlugItemsNewRouteImport } from './routes/campaigns.$slug.items.new'
-import { Route as CampaignsSlugItemsItemSlugRouteImport } from './routes/campaigns.$slug.items.$itemSlug'
-import { Route as CampaignsSlugChronicleNewRouteImport } from './routes/campaigns.$slug.chronicle.new'
-import { Route as CampaignsSlugChronicleEntrySlugRouteImport } from './routes/campaigns.$slug.chronicle.$entrySlug'
-import { Route as CampaignsSlugCharactersNewRouteImport } from './routes/campaigns.$slug.characters.new'
 import { Route as CampaignsSlugCharactersCharacterSlugRouteImport } from './routes/campaigns.$slug.characters.$characterSlug'
-import { Route as CampaignsSlugLocationsLocationSlugEditRouteImport } from './routes/campaigns.$slug.locations.$locationSlug_.edit'
-import { Route as CampaignsSlugItemsItemSlugEditRouteImport } from './routes/campaigns.$slug.items.$itemSlug_.edit'
-import { Route as CampaignsSlugChronicleEntrySlugEditRouteImport } from './routes/campaigns.$slug.chronicle.$entrySlug_.edit'
+import { Route as CampaignsSlugCharactersNewRouteImport } from './routes/campaigns.$slug.characters.new'
+import { Route as CampaignsSlugChronicleIndexRouteImport } from './routes/campaigns.$slug.chronicle.index'
+import { Route as CampaignsSlugChronicleEntrySlugRouteImport } from './routes/campaigns.$slug.chronicle.$entrySlug'
+import { Route as CampaignsSlugChronicleNewRouteImport } from './routes/campaigns.$slug.chronicle.new'
+import { Route as CampaignsSlugItemsIndexRouteImport } from './routes/campaigns.$slug.items.index'
+import { Route as CampaignsSlugItemsItemSlugRouteImport } from './routes/campaigns.$slug.items.$itemSlug'
+import { Route as CampaignsSlugItemsNewRouteImport } from './routes/campaigns.$slug.items.new'
+import { Route as CampaignsSlugLocationsIndexRouteImport } from './routes/campaigns.$slug.locations.index'
+import { Route as CampaignsSlugLocationsLocationSlugRouteImport } from './routes/campaigns.$slug.locations.$locationSlug'
+import { Route as CampaignsSlugLocationsNewRouteImport } from './routes/campaigns.$slug.locations.new'
+import { Route as CampaignsSlugInvitesInviteCodeRouteImport } from './routes/campaigns_.$slug.invites.$inviteCode'
 import { Route as CampaignsSlugCharactersCharacterSlugEditRouteImport } from './routes/campaigns.$slug.characters.$characterSlug_.edit'
+import { Route as CampaignsSlugChronicleEntrySlugEditRouteImport } from './routes/campaigns.$slug.chronicle.$entrySlug_.edit'
+import { Route as CampaignsSlugItemsItemSlugEditRouteImport } from './routes/campaigns.$slug.items.$itemSlug_.edit'
+import { Route as CampaignsSlugLocationsLocationSlugEditRouteImport } from './routes/campaigns.$slug.locations.$locationSlug_.edit'
 
-const OnboardingRoute = OnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LogoutRoute = LogoutRouteImport.update({
-  id: '/logout',
-  path: '/logout',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -53,19 +48,14 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const LogoutRoute = LogoutRouteImport.update({
+  id: '/logout',
+  path: '/logout',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LoginResetPasswordRoute = LoginResetPasswordRouteImport.update({
-  id: '/login_/reset-password',
-  path: '/login/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CampaignsNewRoute = CampaignsNewRouteImport.update({
-  id: '/campaigns/new',
-  path: '/campaigns/new',
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CampaignsSlugRoute = CampaignsSlugRouteImport.update({
@@ -73,19 +63,19 @@ const CampaignsSlugRoute = CampaignsSlugRouteImport.update({
   path: '/campaigns/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CampaignsNewRoute = CampaignsNewRouteImport.update({
+  id: '/campaigns/new',
+  path: '/campaigns/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginResetPasswordRoute = LoginResetPasswordRouteImport.update({
+  id: '/login_/reset-password',
+  path: '/login/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CampaignsSlugIndexRoute = CampaignsSlugIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => CampaignsSlugRoute,
-} as any)
-const LoginCallbackProviderRoute = LoginCallbackProviderRouteImport.update({
-  id: '/login_/callback/$provider',
-  path: '/login/callback/$provider',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CampaignsSlugSettingsRoute = CampaignsSlugSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => CampaignsSlugRoute,
 } as any)
 const CampaignsSlugEditRoute = CampaignsSlugEditRouteImport.update({
@@ -93,74 +83,20 @@ const CampaignsSlugEditRoute = CampaignsSlugEditRouteImport.update({
   path: '/edit',
   getParentRoute: () => CampaignsSlugRoute,
 } as any)
-const CampaignsSlugLocationsIndexRoute =
-  CampaignsSlugLocationsIndexRouteImport.update({
-    id: '/locations/',
-    path: '/locations/',
-    getParentRoute: () => CampaignsSlugRoute,
-  } as any)
-const CampaignsSlugItemsIndexRoute = CampaignsSlugItemsIndexRouteImport.update({
-  id: '/items/',
-  path: '/items/',
+const CampaignsSlugSettingsRoute = CampaignsSlugSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => CampaignsSlugRoute,
 } as any)
-const CampaignsSlugChronicleIndexRoute =
-  CampaignsSlugChronicleIndexRouteImport.update({
-    id: '/chronicle/',
-    path: '/chronicle/',
-    getParentRoute: () => CampaignsSlugRoute,
-  } as any)
+const LoginCallbackProviderRoute = LoginCallbackProviderRouteImport.update({
+  id: '/login_/callback/$provider',
+  path: '/login/callback/$provider',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CampaignsSlugCharactersIndexRoute =
   CampaignsSlugCharactersIndexRouteImport.update({
     id: '/characters/',
     path: '/characters/',
-    getParentRoute: () => CampaignsSlugRoute,
-  } as any)
-const CampaignsSlugInvitesInviteCodeRoute =
-  CampaignsSlugInvitesInviteCodeRouteImport.update({
-    id: '/campaigns_/$slug/invites/$inviteCode',
-    path: '/campaigns/$slug/invites/$inviteCode',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CampaignsSlugLocationsNewRoute =
-  CampaignsSlugLocationsNewRouteImport.update({
-    id: '/locations/new',
-    path: '/locations/new',
-    getParentRoute: () => CampaignsSlugRoute,
-  } as any)
-const CampaignsSlugLocationsLocationSlugRoute =
-  CampaignsSlugLocationsLocationSlugRouteImport.update({
-    id: '/locations/$locationSlug',
-    path: '/locations/$locationSlug',
-    getParentRoute: () => CampaignsSlugRoute,
-  } as any)
-const CampaignsSlugItemsNewRoute = CampaignsSlugItemsNewRouteImport.update({
-  id: '/items/new',
-  path: '/items/new',
-  getParentRoute: () => CampaignsSlugRoute,
-} as any)
-const CampaignsSlugItemsItemSlugRoute =
-  CampaignsSlugItemsItemSlugRouteImport.update({
-    id: '/items/$itemSlug',
-    path: '/items/$itemSlug',
-    getParentRoute: () => CampaignsSlugRoute,
-  } as any)
-const CampaignsSlugChronicleNewRoute =
-  CampaignsSlugChronicleNewRouteImport.update({
-    id: '/chronicle/new',
-    path: '/chronicle/new',
-    getParentRoute: () => CampaignsSlugRoute,
-  } as any)
-const CampaignsSlugChronicleEntrySlugRoute =
-  CampaignsSlugChronicleEntrySlugRouteImport.update({
-    id: '/chronicle/$entrySlug',
-    path: '/chronicle/$entrySlug',
-    getParentRoute: () => CampaignsSlugRoute,
-  } as any)
-const CampaignsSlugCharactersNewRoute =
-  CampaignsSlugCharactersNewRouteImport.update({
-    id: '/characters/new',
-    path: '/characters/new',
     getParentRoute: () => CampaignsSlugRoute,
   } as any)
 const CampaignsSlugCharactersCharacterSlugRoute =
@@ -169,16 +105,74 @@ const CampaignsSlugCharactersCharacterSlugRoute =
     path: '/characters/$characterSlug',
     getParentRoute: () => CampaignsSlugRoute,
   } as any)
-const CampaignsSlugLocationsLocationSlugEditRoute =
-  CampaignsSlugLocationsLocationSlugEditRouteImport.update({
-    id: '/locations/$locationSlug_/edit',
-    path: '/locations/$locationSlug/edit',
+const CampaignsSlugCharactersNewRoute =
+  CampaignsSlugCharactersNewRouteImport.update({
+    id: '/characters/new',
+    path: '/characters/new',
     getParentRoute: () => CampaignsSlugRoute,
   } as any)
-const CampaignsSlugItemsItemSlugEditRoute =
-  CampaignsSlugItemsItemSlugEditRouteImport.update({
-    id: '/items/$itemSlug_/edit',
-    path: '/items/$itemSlug/edit',
+const CampaignsSlugChronicleIndexRoute =
+  CampaignsSlugChronicleIndexRouteImport.update({
+    id: '/chronicle/',
+    path: '/chronicle/',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
+const CampaignsSlugChronicleEntrySlugRoute =
+  CampaignsSlugChronicleEntrySlugRouteImport.update({
+    id: '/chronicle/$entrySlug',
+    path: '/chronicle/$entrySlug',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
+const CampaignsSlugChronicleNewRoute =
+  CampaignsSlugChronicleNewRouteImport.update({
+    id: '/chronicle/new',
+    path: '/chronicle/new',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
+const CampaignsSlugItemsIndexRoute = CampaignsSlugItemsIndexRouteImport.update({
+  id: '/items/',
+  path: '/items/',
+  getParentRoute: () => CampaignsSlugRoute,
+} as any)
+const CampaignsSlugItemsItemSlugRoute =
+  CampaignsSlugItemsItemSlugRouteImport.update({
+    id: '/items/$itemSlug',
+    path: '/items/$itemSlug',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
+const CampaignsSlugItemsNewRoute = CampaignsSlugItemsNewRouteImport.update({
+  id: '/items/new',
+  path: '/items/new',
+  getParentRoute: () => CampaignsSlugRoute,
+} as any)
+const CampaignsSlugLocationsIndexRoute =
+  CampaignsSlugLocationsIndexRouteImport.update({
+    id: '/locations/',
+    path: '/locations/',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
+const CampaignsSlugLocationsLocationSlugRoute =
+  CampaignsSlugLocationsLocationSlugRouteImport.update({
+    id: '/locations/$locationSlug',
+    path: '/locations/$locationSlug',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
+const CampaignsSlugLocationsNewRoute =
+  CampaignsSlugLocationsNewRouteImport.update({
+    id: '/locations/new',
+    path: '/locations/new',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
+const CampaignsSlugInvitesInviteCodeRoute =
+  CampaignsSlugInvitesInviteCodeRouteImport.update({
+    id: '/campaigns_/$slug/invites/$inviteCode',
+    path: '/campaigns/$slug/invites/$inviteCode',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CampaignsSlugCharactersCharacterSlugEditRoute =
+  CampaignsSlugCharactersCharacterSlugEditRouteImport.update({
+    id: '/characters/$characterSlug_/edit',
+    path: '/characters/$characterSlug/edit',
     getParentRoute: () => CampaignsSlugRoute,
   } as any)
 const CampaignsSlugChronicleEntrySlugEditRoute =
@@ -187,10 +181,16 @@ const CampaignsSlugChronicleEntrySlugEditRoute =
     path: '/chronicle/$entrySlug/edit',
     getParentRoute: () => CampaignsSlugRoute,
   } as any)
-const CampaignsSlugCharactersCharacterSlugEditRoute =
-  CampaignsSlugCharactersCharacterSlugEditRouteImport.update({
-    id: '/characters/$characterSlug_/edit',
-    path: '/characters/$characterSlug/edit',
+const CampaignsSlugItemsItemSlugEditRoute =
+  CampaignsSlugItemsItemSlugEditRouteImport.update({
+    id: '/items/$itemSlug_/edit',
+    path: '/items/$itemSlug/edit',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
+const CampaignsSlugLocationsLocationSlugEditRoute =
+  CampaignsSlugLocationsLocationSlugEditRouteImport.update({
+    id: '/locations/$locationSlug_/edit',
+    path: '/locations/$locationSlug/edit',
     getParentRoute: () => CampaignsSlugRoute,
   } as any)
 
@@ -390,18 +390,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/onboarding': {
-      id: '/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof OnboardingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/logout': {
-      id: '/logout'
-      path: '/logout'
-      fullPath: '/logout'
-      preLoaderRoute: typeof LogoutRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -411,25 +404,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/logout': {
+      id: '/logout'
+      path: '/logout'
+      fullPath: '/logout'
+      preLoaderRoute: typeof LogoutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/login_/reset-password': {
-      id: '/login_/reset-password'
-      path: '/login/reset-password'
-      fullPath: '/login/reset-password'
-      preLoaderRoute: typeof LoginResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/campaigns/new': {
-      id: '/campaigns/new'
-      path: '/campaigns/new'
-      fullPath: '/campaigns/new'
-      preLoaderRoute: typeof CampaignsNewRouteImport
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/campaigns/$slug': {
@@ -439,25 +425,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/campaigns/new': {
+      id: '/campaigns/new'
+      path: '/campaigns/new'
+      fullPath: '/campaigns/new'
+      preLoaderRoute: typeof CampaignsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login_/reset-password': {
+      id: '/login_/reset-password'
+      path: '/login/reset-password'
+      fullPath: '/login/reset-password'
+      preLoaderRoute: typeof LoginResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/campaigns/$slug/': {
       id: '/campaigns/$slug/'
       path: '/'
       fullPath: '/campaigns/$slug/'
       preLoaderRoute: typeof CampaignsSlugIndexRouteImport
-      parentRoute: typeof CampaignsSlugRoute
-    }
-    '/login_/callback/$provider': {
-      id: '/login_/callback/$provider'
-      path: '/login/callback/$provider'
-      fullPath: '/login/callback/$provider'
-      preLoaderRoute: typeof LoginCallbackProviderRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/campaigns/$slug/settings': {
-      id: '/campaigns/$slug/settings'
-      path: '/settings'
-      fullPath: '/campaigns/$slug/settings'
-      preLoaderRoute: typeof CampaignsSlugSettingsRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
     '/campaigns/$slug/edit': {
@@ -467,88 +453,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsSlugEditRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
-    '/campaigns/$slug/locations/': {
-      id: '/campaigns/$slug/locations/'
-      path: '/locations'
-      fullPath: '/campaigns/$slug/locations/'
-      preLoaderRoute: typeof CampaignsSlugLocationsIndexRouteImport
+    '/campaigns/$slug/settings': {
+      id: '/campaigns/$slug/settings'
+      path: '/settings'
+      fullPath: '/campaigns/$slug/settings'
+      preLoaderRoute: typeof CampaignsSlugSettingsRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
-    '/campaigns/$slug/items/': {
-      id: '/campaigns/$slug/items/'
-      path: '/items'
-      fullPath: '/campaigns/$slug/items/'
-      preLoaderRoute: typeof CampaignsSlugItemsIndexRouteImport
-      parentRoute: typeof CampaignsSlugRoute
-    }
-    '/campaigns/$slug/chronicle/': {
-      id: '/campaigns/$slug/chronicle/'
-      path: '/chronicle'
-      fullPath: '/campaigns/$slug/chronicle/'
-      preLoaderRoute: typeof CampaignsSlugChronicleIndexRouteImport
-      parentRoute: typeof CampaignsSlugRoute
+    '/login_/callback/$provider': {
+      id: '/login_/callback/$provider'
+      path: '/login/callback/$provider'
+      fullPath: '/login/callback/$provider'
+      preLoaderRoute: typeof LoginCallbackProviderRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/campaigns/$slug/characters/': {
       id: '/campaigns/$slug/characters/'
       path: '/characters'
       fullPath: '/campaigns/$slug/characters/'
       preLoaderRoute: typeof CampaignsSlugCharactersIndexRouteImport
-      parentRoute: typeof CampaignsSlugRoute
-    }
-    '/campaigns_/$slug/invites/$inviteCode': {
-      id: '/campaigns_/$slug/invites/$inviteCode'
-      path: '/campaigns/$slug/invites/$inviteCode'
-      fullPath: '/campaigns/$slug/invites/$inviteCode'
-      preLoaderRoute: typeof CampaignsSlugInvitesInviteCodeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/campaigns/$slug/locations/new': {
-      id: '/campaigns/$slug/locations/new'
-      path: '/locations/new'
-      fullPath: '/campaigns/$slug/locations/new'
-      preLoaderRoute: typeof CampaignsSlugLocationsNewRouteImport
-      parentRoute: typeof CampaignsSlugRoute
-    }
-    '/campaigns/$slug/locations/$locationSlug': {
-      id: '/campaigns/$slug/locations/$locationSlug'
-      path: '/locations/$locationSlug'
-      fullPath: '/campaigns/$slug/locations/$locationSlug'
-      preLoaderRoute: typeof CampaignsSlugLocationsLocationSlugRouteImport
-      parentRoute: typeof CampaignsSlugRoute
-    }
-    '/campaigns/$slug/items/new': {
-      id: '/campaigns/$slug/items/new'
-      path: '/items/new'
-      fullPath: '/campaigns/$slug/items/new'
-      preLoaderRoute: typeof CampaignsSlugItemsNewRouteImport
-      parentRoute: typeof CampaignsSlugRoute
-    }
-    '/campaigns/$slug/items/$itemSlug': {
-      id: '/campaigns/$slug/items/$itemSlug'
-      path: '/items/$itemSlug'
-      fullPath: '/campaigns/$slug/items/$itemSlug'
-      preLoaderRoute: typeof CampaignsSlugItemsItemSlugRouteImport
-      parentRoute: typeof CampaignsSlugRoute
-    }
-    '/campaigns/$slug/chronicle/new': {
-      id: '/campaigns/$slug/chronicle/new'
-      path: '/chronicle/new'
-      fullPath: '/campaigns/$slug/chronicle/new'
-      preLoaderRoute: typeof CampaignsSlugChronicleNewRouteImport
-      parentRoute: typeof CampaignsSlugRoute
-    }
-    '/campaigns/$slug/chronicle/$entrySlug': {
-      id: '/campaigns/$slug/chronicle/$entrySlug'
-      path: '/chronicle/$entrySlug'
-      fullPath: '/campaigns/$slug/chronicle/$entrySlug'
-      preLoaderRoute: typeof CampaignsSlugChronicleEntrySlugRouteImport
-      parentRoute: typeof CampaignsSlugRoute
-    }
-    '/campaigns/$slug/characters/new': {
-      id: '/campaigns/$slug/characters/new'
-      path: '/characters/new'
-      fullPath: '/campaigns/$slug/characters/new'
-      preLoaderRoute: typeof CampaignsSlugCharactersNewRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
     '/campaigns/$slug/characters/$characterSlug': {
@@ -558,18 +481,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsSlugCharactersCharacterSlugRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
-    '/campaigns/$slug/locations/$locationSlug_/edit': {
-      id: '/campaigns/$slug/locations/$locationSlug_/edit'
-      path: '/locations/$locationSlug/edit'
-      fullPath: '/campaigns/$slug/locations/$locationSlug/edit'
-      preLoaderRoute: typeof CampaignsSlugLocationsLocationSlugEditRouteImport
+    '/campaigns/$slug/characters/new': {
+      id: '/campaigns/$slug/characters/new'
+      path: '/characters/new'
+      fullPath: '/campaigns/$slug/characters/new'
+      preLoaderRoute: typeof CampaignsSlugCharactersNewRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
-    '/campaigns/$slug/items/$itemSlug_/edit': {
-      id: '/campaigns/$slug/items/$itemSlug_/edit'
-      path: '/items/$itemSlug/edit'
-      fullPath: '/campaigns/$slug/items/$itemSlug/edit'
-      preLoaderRoute: typeof CampaignsSlugItemsItemSlugEditRouteImport
+    '/campaigns/$slug/chronicle/': {
+      id: '/campaigns/$slug/chronicle/'
+      path: '/chronicle'
+      fullPath: '/campaigns/$slug/chronicle/'
+      preLoaderRoute: typeof CampaignsSlugChronicleIndexRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/chronicle/$entrySlug': {
+      id: '/campaigns/$slug/chronicle/$entrySlug'
+      path: '/chronicle/$entrySlug'
+      fullPath: '/campaigns/$slug/chronicle/$entrySlug'
+      preLoaderRoute: typeof CampaignsSlugChronicleEntrySlugRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/chronicle/new': {
+      id: '/campaigns/$slug/chronicle/new'
+      path: '/chronicle/new'
+      fullPath: '/campaigns/$slug/chronicle/new'
+      preLoaderRoute: typeof CampaignsSlugChronicleNewRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/items/': {
+      id: '/campaigns/$slug/items/'
+      path: '/items'
+      fullPath: '/campaigns/$slug/items/'
+      preLoaderRoute: typeof CampaignsSlugItemsIndexRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/items/$itemSlug': {
+      id: '/campaigns/$slug/items/$itemSlug'
+      path: '/items/$itemSlug'
+      fullPath: '/campaigns/$slug/items/$itemSlug'
+      preLoaderRoute: typeof CampaignsSlugItemsItemSlugRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/items/new': {
+      id: '/campaigns/$slug/items/new'
+      path: '/items/new'
+      fullPath: '/campaigns/$slug/items/new'
+      preLoaderRoute: typeof CampaignsSlugItemsNewRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/locations/': {
+      id: '/campaigns/$slug/locations/'
+      path: '/locations'
+      fullPath: '/campaigns/$slug/locations/'
+      preLoaderRoute: typeof CampaignsSlugLocationsIndexRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/locations/$locationSlug': {
+      id: '/campaigns/$slug/locations/$locationSlug'
+      path: '/locations/$locationSlug'
+      fullPath: '/campaigns/$slug/locations/$locationSlug'
+      preLoaderRoute: typeof CampaignsSlugLocationsLocationSlugRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/locations/new': {
+      id: '/campaigns/$slug/locations/new'
+      path: '/locations/new'
+      fullPath: '/campaigns/$slug/locations/new'
+      preLoaderRoute: typeof CampaignsSlugLocationsNewRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns_/$slug/invites/$inviteCode': {
+      id: '/campaigns_/$slug/invites/$inviteCode'
+      path: '/campaigns/$slug/invites/$inviteCode'
+      fullPath: '/campaigns/$slug/invites/$inviteCode'
+      preLoaderRoute: typeof CampaignsSlugInvitesInviteCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/campaigns/$slug/characters/$characterSlug_/edit': {
+      id: '/campaigns/$slug/characters/$characterSlug_/edit'
+      path: '/characters/$characterSlug/edit'
+      fullPath: '/campaigns/$slug/characters/$characterSlug/edit'
+      preLoaderRoute: typeof CampaignsSlugCharactersCharacterSlugEditRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
     '/campaigns/$slug/chronicle/$entrySlug_/edit': {
@@ -579,11 +572,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsSlugChronicleEntrySlugEditRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
-    '/campaigns/$slug/characters/$characterSlug_/edit': {
-      id: '/campaigns/$slug/characters/$characterSlug_/edit'
-      path: '/characters/$characterSlug/edit'
-      fullPath: '/campaigns/$slug/characters/$characterSlug/edit'
-      preLoaderRoute: typeof CampaignsSlugCharactersCharacterSlugEditRouteImport
+    '/campaigns/$slug/items/$itemSlug_/edit': {
+      id: '/campaigns/$slug/items/$itemSlug_/edit'
+      path: '/items/$itemSlug/edit'
+      fullPath: '/campaigns/$slug/items/$itemSlug/edit'
+      preLoaderRoute: typeof CampaignsSlugItemsItemSlugEditRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/locations/$locationSlug_/edit': {
+      id: '/campaigns/$slug/locations/$locationSlug_/edit'
+      path: '/locations/$locationSlug/edit'
+      fullPath: '/campaigns/$slug/locations/$locationSlug/edit'
+      preLoaderRoute: typeof CampaignsSlugLocationsLocationSlugEditRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
   }

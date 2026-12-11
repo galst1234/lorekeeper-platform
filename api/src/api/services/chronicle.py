@@ -99,7 +99,7 @@ async def update_entry(
     *,
     title: str | MISSING = MISSING,
     occurred_at: datetime | MISSING = MISSING,
-    body: str | None | MISSING = MISSING,
+    body: str | MISSING | None = MISSING,
     restricted: bool | MISSING = MISSING,
     tags: list[str] | MISSING = MISSING,
 ) -> ChronicleEntry:

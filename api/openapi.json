@@ -2206,6 +2206,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -2220,6 +2221,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -2234,6 +2236,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -3255,8 +3258,7 @@
             "title": "Name"
           },
           "character_type": {
-            "$ref": "#/components/schemas/CharacterType",
-            "title": "Character Type"
+            "$ref": "#/components/schemas/CharacterType"
           },
           "description": {
             "anyOf": [

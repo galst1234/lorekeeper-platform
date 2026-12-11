@@ -1,8 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from pydantic import ConfigDict, StringConstraints
-from pydantic.experimental.missing_sentinel import MISSING
+from pydantic import MISSING, ConfigDict, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.config import settings
@@ -80,7 +79,7 @@ class PatchCharacterRequest(CampaignEntityPatchModel):
 
     name: _NonEmptyStr | MISSING = MISSING
     character_type: CharacterType | MISSING = MISSING
-    description: str | None | MISSING = MISSING
+    description: str | MISSING | None = MISSING
 
 
 def _to_response(character: Character, image_storage: ImageStorage) -> CharacterResponse:

@@ -87,7 +87,7 @@ async def update_item(
     item: Item,
     *,
     name: str | MISSING = MISSING,
-    description: str | None | MISSING = MISSING,
+    description: str | MISSING | None = MISSING,
     restricted: bool | MISSING = MISSING,
     tags: list[str] | MISSING = MISSING,
 ) -> Item:

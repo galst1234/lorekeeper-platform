@@ -9,12 +9,10 @@ import { createAppRouter } from "./router";
 
 Sentry.init({
   dsn: window.__env__?.SENTRY_DSN,
-  sendDefaultPii: true,
   tracesSampleRate: 1.0,
   integrations: [Sentry.browserTracingIntegration(), Sentry.replayIntegration()],
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
-  enableLogs: true,
 });
 
 initSuperTokens();

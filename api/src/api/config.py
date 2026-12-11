@@ -23,4 +23,4 @@ class Settings(BaseSettings):
     sentry_api_dsn: str = ""
 
 
-settings = Settings()  # ty: ignore[missing-argument]
+settings = Settings()

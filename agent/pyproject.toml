@@ -3,20 +3,21 @@ name = "agent"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi[standard]~=0.136",
-    "opentelemetry-exporter-otlp~=1.42",
-    "opentelemetry-instrumentation-fastapi>=0.63b0",
-    "opentelemetry-sdk~=1.42",
-    "pydantic-settings~=2.14",
-    "sentry-sdk~=2.61",
+    "fastapi[standard]~=0.167",
+    "opentelemetry-exporter-otlp~=1.46",
+    "opentelemetry-instrumentation-fastapi~=0.67b1",
+    "opentelemetry-instrumentation-logging~=0.67b1",
+    "opentelemetry-sdk~=1.46",
+    "pydantic-settings~=2.16",
+    "sentry-sdk~=3.1",
 ]
 
 [dependency-groups]
 dev = [
-    "ruff~=0.15",
-    "ipython~=9.14",
-    "ty>=0.0.44",
-    "pytest~=9.0",
+    "ruff~=0.17",
+    "ipython~=9.19",
+    "ty~=1.4",
+    "pytest~=9.2",
 ]
 
 [build-system]

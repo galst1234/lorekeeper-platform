@@ -105,7 +105,7 @@ async def update_campaign(
     campaign: Campaign,
     *,
     name: str | MISSING = MISSING,
-    description: str | None | MISSING = MISSING,
+    description: str | MISSING | None = MISSING,
     slug_label: str | MISSING = MISSING,
 ) -> Campaign:
     if name is not MISSING:

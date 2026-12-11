@@ -2,8 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
-from pydantic.experimental.missing_sentinel import MISSING
+from pydantic import MISSING, BaseModel, Field, StringConstraints, field_validator
 
 from api.services.common.tags import TagValidationError, normalize_tags
 

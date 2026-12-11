@@ -21,6 +21,7 @@ When adding a new model file under `src/api/models/`:
 1. **Export it from the package** — add it to `src/api/models/__init__.py`:
    ```python
    from api.models.your_model import YourModel
+
    __all__ = [..., "YourModel"]
    ```
 

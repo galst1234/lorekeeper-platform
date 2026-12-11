@@ -4,8 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, ConfigDict, StringConstraints
-from pydantic.experimental.missing_sentinel import MISSING
+from pydantic import MISSING, BaseModel, ConfigDict, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
@@ -87,7 +86,7 @@ class PatchCampaignRequest(BaseModel):
     )
 
     name: _NonEmptyStr | MISSING = MISSING
-    description: str | None | MISSING = MISSING
+    description: str | MISSING | None = MISSING
     slug_label: _SlugLabelStr | MISSING = MISSING
 
 

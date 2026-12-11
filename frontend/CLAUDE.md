@@ -10,13 +10,13 @@
 
 Never use raw Tailwind palette classes. Always use semantic tokens:
 
-| Wrong | Right |
-|---|---|
-| `bg-gray-100` | `bg-muted` |
-| `text-gray-500` | `text-muted-foreground` |
-| `border-gray-200` | `border-border` |
-| `bg-red-500` | `bg-destructive` |
-| `text-blue-600` | `text-primary` |
+| Wrong             | Right                   |
+| ----------------- | ----------------------- |
+| `bg-gray-100`     | `bg-muted`              |
+| `text-gray-500`   | `text-muted-foreground` |
+| `border-gray-200` | `border-border`         |
+| `bg-red-500`      | `bg-destructive`        |
+| `text-blue-600`   | `text-primary`          |
 
 Tokens are defined in `src/index.css` under `:root`/`.dark` and mapped to Tailwind utilities via the `@theme inline` block. Adding a named theme or per-campaign theme later requires only new CSS variable sets — zero component changes — only if this rule is maintained.
 
@@ -72,6 +72,7 @@ export const Route = createFileRoute("/campaigns/$slug/")({
 Layout routes (routes rendering `<Outlet />`, e.g. `__root.tsx`, `campaigns.$slug.tsx`) follow the same rule, but their component lives in `src/layouts/` instead of `src/pages/`, since they wrap children rather than render a leaf page.
 
 Extract a feature component (`src/components/`) out of a page when:
+
 - The page's JSX grows complex or mixes data, state, and markup in one place
 - The same UI is reused across pages
 - The component owns internal state or mutations

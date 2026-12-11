@@ -97,7 +97,7 @@ async def update_character(
     *,
     name: str | MISSING = MISSING,
     character_type: CharacterType | MISSING = MISSING,
-    description: str | None | MISSING = MISSING,
+    description: str | MISSING | None = MISSING,
     restricted: bool | MISSING = MISSING,
     tags: list[str] | MISSING = MISSING,
 ) -> Character:

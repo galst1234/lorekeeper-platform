@@ -55,6 +55,7 @@ Add a new constant to `_openapi.py` when the same status code + description is u
 ```python
 from pydantic import BaseModel, ConfigDict
 
+
 class ThingResponse(BaseModel):
     model_config = ConfigDict(json_schema_extra={"example": {"id": "abc123", "name": "My Thing"}})
     id: str

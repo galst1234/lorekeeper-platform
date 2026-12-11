@@ -79,7 +79,7 @@ def _override_emailpassword_apis(original: EPAPIInterface) -> EPAPIInterface:
                 await db.commit()
         return result
 
-    original.sign_up_post = sign_up_post  # ty: ignore[invalid-assignment]
+    original.sign_up_post = sign_up_post
     return original
 
 
@@ -121,7 +121,7 @@ def _override_thirdparty_apis(original: TPAPIInterface) -> TPAPIInterface:
                 await db.commit()
         return result
 
-    original.sign_in_up_post = sign_in_up_post  # ty: ignore[invalid-assignment]
+    original.sign_in_up_post = sign_in_up_post
     return original
 
 

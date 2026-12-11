@@ -3,8 +3,7 @@ from datetime import datetime
 from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints
-from pydantic.experimental.missing_sentinel import MISSING
+from pydantic import MISSING, AwareDatetime, BaseModel, ConfigDict, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
@@ -116,7 +115,7 @@ class PatchChronicleEntryRequest(CampaignEntityPatchModel):
 
     title: _NonEmptyStr | MISSING = MISSING
     occurred_at: AwareDatetime | MISSING = MISSING
-    body: str | None | MISSING = MISSING
+    body: str | MISSING | None = MISSING
 
 
 def _to_response(entry: ChronicleEntry) -> ChronicleEntryResponse:
