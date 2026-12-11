@@ -1,7 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getCalendar } from "@/api/generated/sdk.gen";
-import type { CalendarDefinition, CalendarResponse } from "@/api/generated/types.gen";
-import { calendarDefinitionSchema } from "@/lib/calendar";
+import type { CalendarResponse } from "@/api/generated/types.gen";
 
 export async function fetchCalendar(slug: string): Promise<CalendarResponse | null> {
   const result = await getCalendar({ path: { slug }, throwOnError: false });
@@ -13,8 +12,7 @@ export async function fetchCalendar(slug: string): Promise<CalendarResponse | nu
     throw new Error("Calendar response did not include data");
   }
 
-  const definition: CalendarDefinition = calendarDefinitionSchema.parse(result.data.definition);
-  return { ...result.data, definition };
+  return result.data;
 }
 
 export function calendarQueryOptions(slug: string) {

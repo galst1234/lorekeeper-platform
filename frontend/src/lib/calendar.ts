@@ -1,129 +1,33 @@
 import { z } from "zod";
 import type { CalendarDefinition } from "@/api/generated/types.gen";
 
-/**
- * The inclusive year range supported by the frontend. API definitions may use
- * larger integers, but JavaScript clients require safe-number year values.
- */
-export const MIN_CALENDAR_YEAR = Number.MIN_SAFE_INTEGER;
-export const MAX_CALENDAR_YEAR = Number.MAX_SAFE_INTEGER;
-export const MAX_DAYS_PER_MONTH = 366;
-
-const MIN_SAFE_INTEGER_BIGINT = BigInt(MIN_CALENDAR_YEAR);
-const MAX_SAFE_INTEGER_BIGINT = BigInt(MAX_CALENDAR_YEAR);
-const SAFE_INTEGER_MESSAGE = `Must be a whole number from ${MIN_CALENDAR_YEAR} to ${MAX_CALENDAR_YEAR}`;
-const safeIntegerSchema = z
-  .number()
-  .int(SAFE_INTEGER_MESSAGE)
-  .min(MIN_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE)
-  .max(MAX_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE);
-const nonEmptyStringSchema = z.string().trim().min(1);
-const monthDaysSchema = safeIntegerSchema
-  .min(1, "Must be at least 1 day")
-  .max(MAX_DAYS_PER_MONTH, `Must be at most ${MAX_DAYS_PER_MONTH} days`);
-
-export const slugSchema = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
-
-const calendarMonthSchema = z
-  .object({
-    name: nonEmptyStringSchema,
-    days: monthDaysSchema,
-    leap_days: monthDaysSchema.nullable().optional(),
-  })
-  .refine((month) => month.leap_days == null || month.leap_days >= month.days, {
-    message: "Leap days must be at least the regular days",
-    path: ["leap_days"],
-  });
-
-const specialDaySchema = z.object({
-  slug: slugSchema,
-  name: nonEmptyStringSchema,
-  after_month: safeIntegerSchema.min(0),
-  leap_only: z.boolean().optional().default(false),
-});
-
-const leapRuleSchema = z.object({
-  interval: safeIntegerSchema.min(1),
-  start_year: safeIntegerSchema,
-});
-
-export const calendarDefinitionSchema = z
-  .object({
-    schema_version: z.literal(1),
-    name: nonEmptyStringSchema,
-    weekdays: z.array(nonEmptyStringSchema).min(1),
-    months: z.array(calendarMonthSchema).min(1),
-    special_days: z.array(specialDaySchema).optional().default([]),
-    leap: leapRuleSchema.nullable().optional().default(null),
-    default_year: safeIntegerSchema,
-    default_month: safeIntegerSchema.min(1),
-  })
-  .superRefine((definition, context) => {
-    if (definition.default_month > definition.months.length) {
-      context.addIssue({
-        code: "custom",
-        path: ["default_month"],
-        message: "Outside configured months",
-      });
-    }
-
-    const seenSlugs = new Set<string>();
-    definition.special_days.forEach((special, index) => {
-      if (seenSlugs.has(special.slug)) {
-        context.addIssue({
-          code: "custom",
-          path: ["special_days", index, "slug"],
-          message: "Duplicate slug",
-        });
-      }
-      seenSlugs.add(special.slug);
-
-      if (special.after_month > definition.months.length) {
-        context.addIssue({
-          code: "custom",
-          path: ["special_days", index, "after_month"],
-          message: "Outside configured months",
-        });
-      }
-    });
-
-    const hasLeapEffect =
-      definition.months.some((month) => month.leap_days != null) ||
-      definition.special_days.some((special) => special.leap_only);
-    if (hasLeapEffect && !definition.leap) {
-      context.addIssue({
-        code: "custom",
-        path: ["leap"],
-        message: "A leap rule is required when the calendar has leap effects",
-      });
-    }
-  }) satisfies z.ZodType<CalendarDefinition>;
+export const MAX_TIMELINE_START_YEAR_MAGNITUDE = 1_000_000_000;
+export const MAX_LEAP_INTERVAL = 1_000_000_000;
+export const SUPPORTED_YEAR_RADIUS = 1_000_000;
+export const MAX_DAYS_PER_MONTH = 1500;
+export const slugSchema = z
+  .string()
+  .max(100)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 export function parseCalendarSafeInteger(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === "") return undefined;
-  if (typeof value === "number") {
-    return Number.isSafeInteger(value) ? value : undefined;
-  }
-  if (typeof value !== "string" || !/^[+-]?\d+$/.test(value.trim())) return undefined;
-
-  const parsed = BigInt(value.trim());
-  if (parsed < MIN_SAFE_INTEGER_BIGINT || parsed > MAX_SAFE_INTEGER_BIGINT) return undefined;
-  return Number(parsed);
+  if (typeof value === "number") return Number.isSafeInteger(value) ? value : undefined;
+  // Guard URL input before parsing; all safe integers fit in 16 digits plus a sign.
+  if (typeof value !== "string" || value.length > 32) return undefined;
+  const trimmed = value.trim();
+  if (!/^[+-]?\d+$/.test(trimmed)) return undefined;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
-// Lenient safe integer: undefined/empty/unparseable/unsafe -> undefined. Route
-// canonicalization can then use the validated definition's default.
-const lenientSafeInt = z.preprocess(parseCalendarSafeInteger, z.number().int().optional());
-
+const lenientSafeInteger = z.preprocess(parseCalendarSafeInteger, z.number().int().optional());
 type ParsedCalendarSearch = { year?: number; special: string } | { year?: number; month?: number; day?: number };
 
-// `special` is mutually exclusive with `month`/`day`; definition-dependent
-// range and slug canonicalization happens in computeCanonicalSearch.
 export const calendarSearchSchema = z
   .object({
-    year: lenientSafeInt,
-    month: lenientSafeInt,
-    day: lenientSafeInt,
+    year: lenientSafeInteger,
+    month: lenientSafeInteger,
+    day: lenientSafeInteger,
     special: z.string().optional().catch(undefined),
   })
   .transform<ParsedCalendarSearch>((search) =>
@@ -133,162 +37,247 @@ export const calendarSearchSchema = z
   );
 
 export type CalendarSearch = z.infer<typeof calendarSearchSchema>;
+export type MonthDate = Readonly<{ year: number; month: number; day: number }>;
+export type SpecialDate = Readonly<{ year: number; special: string }>;
 
-export type ResolvedSegment =
-  | {
-      kind: "month";
-      ordinal: number;
-      name: string;
-      days: number;
-      firstWeekdayIndex: number;
-    }
-  | { kind: "special"; slug: string; name: string; afterMonth: number; leapOnly: boolean };
-
+export type ResolvedMonth = {
+  kind: "month";
+  ordinal: number;
+  name: string;
+  days: number;
+  firstDay: number;
+  firstWeekdayIndex: number;
+};
+export type ResolvedSpecialDay = {
+  kind: "special";
+  slug: string;
+  name: string;
+  afterMonth: number;
+  leapOnly: boolean;
+  day: number;
+};
+export type ResolvedSegment = ResolvedMonth | ResolvedSpecialDay;
 export interface ResolvedYear {
   year: number;
   isLeap: boolean;
   weekLength: number;
+  firstDay: number;
   segments: ResolvedSegment[];
 }
 
-type CalendarMonthDef = CalendarDefinition["months"][number];
-
-export function isSupportedCalendarYear(year: number): boolean {
-  return Number.isSafeInteger(year) && year >= MIN_CALENDAR_YEAR && year <= MAX_CALENDAR_YEAR;
+export function supportedYearRange(definition: CalendarDefinition): [number, number] {
+  return [
+    definition.timeline_start_year - SUPPORTED_YEAR_RADIUS,
+    definition.timeline_start_year + SUPPORTED_YEAR_RADIUS,
+  ];
 }
 
-function requireSupportedCalendarYear(year: number): void {
-  if (!isSupportedCalendarYear(year)) {
-    throw new RangeError(`Calendar year must be from ${MIN_CALENDAR_YEAR} to ${MAX_CALENDAR_YEAR}`);
-  }
+export function isSupportedCalendarYear(definition: CalendarDefinition, year: number): boolean {
+  const [minimumYear, maximumYear] = supportedYearRange(definition);
+  return Number.isInteger(year) && year >= minimumYear && year <= maximumYear;
 }
 
-function floorMod(value: bigint, modulus: bigint): bigint {
+function requireSupportedCalendarYear(definition: CalendarDefinition, year: number): void {
+  if (!isSupportedCalendarYear(definition, year)) throw new Error("Year is outside the supported range");
+}
+
+function floorMod(value: number, modulus: number): number {
   return ((value % modulus) + modulus) % modulus;
 }
 
-function floorDiv(value: bigint, divisor: bigint): bigint {
-  const quotient = value / divisor;
-  return value % divisor < 0n ? quotient - 1n : quotient;
-}
-
 export function isLeapYear(definition: CalendarDefinition, year: number): boolean {
-  requireSupportedCalendarYear(year);
-  if (!definition.leap) return false;
-  const interval = BigInt(definition.leap.interval);
-  return floorMod(BigInt(year) - BigInt(definition.leap.start_year), interval) === 0n;
+  requireSupportedCalendarYear(definition, year);
+  return definition.leap != null && floorMod(year - definition.leap.start_year, definition.leap.interval) === 0;
 }
 
-function effectiveDays(month: CalendarMonthDef, isLeap: boolean): number {
-  return isLeap && month.leap_days != null ? month.leap_days : month.days;
+interface YearCounts {
+  baseMonthDays: number;
+  extraMonthDays: number;
+  baseDays: number;
+  extraDays: number;
+  specialDaysBySlot: NonNullable<CalendarDefinition["special_days"]>[];
 }
 
-function baseDays(definition: CalendarDefinition): bigint {
-  return definition.months.reduce((total, month) => total + BigInt(month.days), 0n);
+function yearCounts(definition: CalendarDefinition): YearCounts {
+  let baseMonthDays = 0;
+  let extraMonthDays = 0;
+  for (const month of definition.months) {
+    baseMonthDays += month.days;
+    extraMonthDays += (month.leap_days ?? month.days) - month.days;
+  }
+  let baseDays = baseMonthDays;
+  let extraDays = extraMonthDays;
+  const specialDaysBySlot: YearCounts["specialDaysBySlot"] = Array.from(
+    { length: definition.months.length + 1 },
+    () => []
+  );
+  for (const specialDay of definition.special_days ?? []) {
+    specialDaysBySlot[specialDay.after_month].push(specialDay);
+    if (specialDay.leap_only) extraDays++;
+    else baseDays++;
+  }
+  return { baseMonthDays, extraMonthDays, baseDays, extraDays, specialDaysBySlot };
 }
 
-function leapExtraDays(definition: CalendarDefinition): bigint {
-  return definition.months.reduce(
-    (total, month) => total + (month.leap_days != null ? BigInt(month.leap_days) - BigInt(month.days) : 0n),
-    0n
+function signedLeapCount(definition: CalendarDefinition, year: number): number {
+  const leap = definition.leap;
+  if (!leap) return 0;
+  return (
+    Math.floor((year - 1 - leap.start_year) / leap.interval) -
+    Math.floor((definition.timeline_start_year - 1 - leap.start_year) / leap.interval)
   );
 }
 
-function leapYearsInRange(
-  leap: NonNullable<CalendarDefinition["leap"]>,
-  lowerBound: bigint,
-  upperBound: bigint
-): bigint {
-  if (upperBound < lowerBound) return 0n;
-  const startYear = BigInt(leap.start_year);
-  const interval = BigInt(leap.interval);
-  return floorDiv(upperBound - startYear, interval) - floorDiv(lowerBound - 1n - startYear, interval);
+function yearStartDayFromCounts(definition: CalendarDefinition, year: number, counts: YearCounts): number {
+  return (
+    counts.baseDays * (year - definition.timeline_start_year) + counts.extraDays * signedLeapCount(definition, year)
+  );
 }
 
-function monthDaysBeforeYear(definition: CalendarDefinition, year: number): bigint {
-  const yearValue = BigInt(year);
-  const base = baseDays(definition);
-  const leap = definition.leap;
-  if (!leap) return base * (yearValue - 1n);
+export function yearStartDay(definition: CalendarDefinition, year: number): number {
+  requireSupportedCalendarYear(definition, year);
+  return yearStartDayFromCounts(definition, year, yearCounts(definition));
+}
 
-  const extra = leapExtraDays(definition);
-  if (yearValue >= 1n) {
-    return base * (yearValue - 1n) + extra * leapYearsInRange(leap, 1n, yearValue - 1n);
-  }
-  return -(base * (1n - yearValue) + extra * leapYearsInRange(leap, yearValue, 0n));
+function supportedDayRangeFromCounts(definition: CalendarDefinition, counts: YearCounts): [number, number] {
+  const [minimumYear, maximumYear] = supportedYearRange(definition);
+  // The exclusive upper boundary is one year beyond the public supported range.
+  return [
+    yearStartDayFromCounts(definition, minimumYear, counts),
+    yearStartDayFromCounts(definition, maximumYear + 1, counts) - 1,
+  ];
+}
+
+export function supportedDayRange(definition: CalendarDefinition): [number, number] {
+  return supportedDayRangeFromCounts(definition, yearCounts(definition));
 }
 
 export function resolveYear(definition: CalendarDefinition, year: number): ResolvedYear {
-  requireSupportedCalendarYear(year);
   const isLeap = isLeapYear(definition, year);
+  const counts = yearCounts(definition);
+  const firstDay = yearStartDayFromCounts(definition, year, counts);
+  let runningDay = firstDay;
+  let runningMonthDays =
+    counts.baseMonthDays * (year - definition.timeline_start_year) +
+    counts.extraMonthDays * signedLeapCount(definition, year);
   const weekLength = definition.weekdays.length;
-
-  let runningDays = monthDaysBeforeYear(definition, year);
-  const resolvedMonths = definition.months.map((month, index) => {
-    const firstWeekdayIndex = Number(floorMod(runningDays, BigInt(weekLength)));
-    const days = effectiveDays(month, isLeap);
-    runningDays += BigInt(days);
-    return {
-      kind: "month" as const,
-      ordinal: index + 1,
-      name: month.name,
-      days,
-      firstWeekdayIndex,
-    };
-  });
-
   const segments: ResolvedSegment[] = [];
-  for (let afterMonth = 0; afterMonth <= definition.months.length; afterMonth++) {
-    if (afterMonth >= 1) segments.push(resolvedMonths[afterMonth - 1]);
-    for (const special of definition.special_days ?? []) {
-      if (special.after_month !== afterMonth) continue;
-      if (special.leap_only && !isLeap) continue;
+  for (const [slot, specialDays] of counts.specialDaysBySlot.entries()) {
+    if (slot) {
+      const month = definition.months[slot - 1];
+      const days = isLeap ? (month.leap_days ?? month.days) : month.days;
+      segments.push({
+        kind: "month",
+        ordinal: slot,
+        name: month.name,
+        days,
+        firstDay: runningDay,
+        firstWeekdayIndex: floorMod(runningMonthDays, weekLength),
+      });
+      runningDay += days;
+      runningMonthDays += days;
+    }
+    for (const specialDay of specialDays) {
+      if (specialDay.leap_only && !isLeap) continue;
       segments.push({
         kind: "special",
-        slug: special.slug,
-        name: special.name,
-        afterMonth: special.after_month,
-        leapOnly: special.leap_only ?? false,
+        slug: specialDay.slug,
+        name: specialDay.name,
+        afterMonth: slot,
+        leapOnly: specialDay.leap_only ?? false,
+        day: runningDay,
       });
+      runningDay++;
     }
   }
+  return { year, isLeap, weekLength, firstDay, segments };
+}
 
-  return { year, isLeap, weekLength, segments };
+export function dateToDay(definition: CalendarDefinition, label: MonthDate | SpecialDate): number {
+  const resolved = resolveYear(definition, label.year);
+  for (const segment of resolved.segments) {
+    if ("month" in label && segment.kind === "month" && segment.ordinal === label.month) {
+      if (!Number.isInteger(label.day) || label.day < 1 || label.day > segment.days)
+        throw new Error("Day is outside the month's effective length");
+      return segment.firstDay + label.day - 1;
+    }
+    if ("special" in label && segment.kind === "special" && segment.slug === label.special) return segment.day;
+  }
+  throw new Error("Date label does not exist in this year");
+}
+
+function yearContainingDay(definition: CalendarDefinition, day: number, counts: YearCounts): number {
+  const leap = definition.leap;
+  if (!leap) return definition.timeline_start_year + Math.floor(day / counts.baseDays);
+  // Each cycle starts with its one longer year, followed by base-length years.
+  // Locate the year arithmetically, without a correction loop across years.
+  // Bounded years, start years, and intervals keep intermediates below ~3e14, exact in number arithmetic.
+  const cycleDays = counts.baseDays * leap.interval + counts.extraDays;
+  const yearsToStart = definition.timeline_start_year - leap.start_year;
+  const daysToStart =
+    counts.baseDays * yearsToStart + counts.extraDays * Math.floor((yearsToStart + leap.interval - 1) / leap.interval);
+  const completedCycles = Math.floor((daysToStart + day) / cycleDays);
+  const remainingDays = floorMod(daysToStart + day, cycleDays);
+  let year = leap.start_year + completedCycles * leap.interval;
+  const leapYearDays = counts.baseDays + counts.extraDays;
+  if (remainingDays >= leapYearDays) year += 1 + Math.floor((remainingDays - leapYearDays) / counts.baseDays);
+  return year;
+}
+
+export function dayToDate(definition: CalendarDefinition, day: number): MonthDate | SpecialDate {
+  const counts = yearCounts(definition);
+  const [minimumDay, maximumDay] = supportedDayRangeFromCounts(definition, counts);
+  if (!Number.isInteger(day) || day < minimumDay || day > maximumDay)
+    throw new Error("Day is outside the supported range");
+  const year = yearContainingDay(definition, day, counts);
+  for (const segment of resolveYear(definition, year).segments) {
+    if (segment.kind === "month") {
+      if (segment.firstDay <= day && day < segment.firstDay + segment.days)
+        return Object.freeze({ year, month: segment.ordinal, day: day - segment.firstDay + 1 });
+    } else if (segment.day === day) return Object.freeze({ year, special: segment.slug });
+  }
+  throw new Error("Day does not exist in this year");
 }
 
 // Full canonical search for the browse route, needing the loaded definition.
-// Feeding the output back is idempotent.
-export function computeCanonicalSearch(definition: CalendarDefinition, search: CalendarSearch): CalendarSearch {
-  const requestedYear = "year" in search ? search.year : undefined;
-  const year =
-    requestedYear != null && isSupportedCalendarYear(requestedYear) ? requestedYear : definition.default_year;
-
+// Feeding the output back is idempotent. The current-day fallback is temporary
+// until the browse view gains its current-date controls.
+export function computeCanonicalSearch(
+  definition: CalendarDefinition,
+  search: CalendarSearch,
+  currentDay = 0
+): CalendarSearch {
+  const currentDate = dayToDate(definition, currentDay);
+  const year = search.year != null && isSupportedCalendarYear(definition, search.year) ? search.year : currentDate.year;
+  const fallbackMonth = "month" in currentDate ? currentDate.month : 1;
   if ("special" in search && search.special) {
     const exists = (definition.special_days ?? []).some((special) => special.slug === search.special);
-    if (exists) return { year, special: search.special };
-    return { year, month: definition.default_month };
+    return exists ? { year, special: search.special } : { year, month: fallbackMonth };
   }
-
-  const rawMonth = ("month" in search && search.month != null ? search.month : undefined) ?? definition.default_month;
+  if (!("month" in search && search.month != null) && search.year == null && !("day" in search && search.day != null))
+    return { ...currentDate };
+  const rawMonth = ("month" in search ? search.month : undefined) ?? fallbackMonth;
   const month = Math.min(Math.max(rawMonth, 1), definition.months.length);
-  const resolved = resolveYear(definition, year);
-  const monthSegment = resolved.segments.find(
-    (segment): segment is Extract<ResolvedSegment, { kind: "month" }> =>
-      segment.kind === "month" && segment.ordinal === month
+  const monthSegment = resolveYear(definition, year).segments.find(
+    (segment) => segment.kind === "month" && segment.ordinal === month
   );
   const rawDay = "day" in search ? search.day : undefined;
-  const dayValid = rawDay != null && monthSegment != null && rawDay >= 1 && rawDay <= monthSegment.days;
+  const dayValid = rawDay != null && monthSegment?.kind === "month" && rawDay >= 1 && rawDay <= monthSegment.days;
   return dayValid ? { year, month, day: rawDay } : { year, month };
 }
 
-export function isSameSearch(a: CalendarSearch, b: CalendarSearch): boolean {
-  const av = a as Record<string, unknown>;
-  const bv = b as Record<string, unknown>;
-  return (["year", "month", "day", "special"] as const).every((key) => av[key] === bv[key]);
+export function isSameSearch(first: CalendarSearch, second: CalendarSearch): boolean {
+  const firstValues = first as Record<string, unknown>;
+  const secondValues = second as Record<string, unknown>;
+  return (["year", "month", "day", "special"] as const).every((key) => firstValues[key] === secondValues[key]);
 }
 
-export function calendarSearchForYear(search: CalendarSearch, targetYear: number): CalendarSearch {
-  requireSupportedCalendarYear(targetYear);
+export function calendarSearchForYear(
+  definition: CalendarDefinition,
+  search: CalendarSearch,
+  targetYear: number
+): CalendarSearch {
+  requireSupportedCalendarYear(definition, targetYear);
   return { ...search, year: targetYear };
 }
 
@@ -296,42 +285,35 @@ function segmentToSearch(year: number, segment: ResolvedSegment): CalendarSearch
   return segment.kind === "month" ? { year, month: segment.ordinal } : { year, special: segment.slug };
 }
 
-export function getYearNeighbors(year: number): { prev: number | null; next: number | null } {
-  requireSupportedCalendarYear(year);
-  return {
-    prev: year === MIN_CALENDAR_YEAR ? null : year - 1,
-    next: year === MAX_CALENDAR_YEAR ? null : year + 1,
-  };
+export function getYearNeighbors(
+  definition: CalendarDefinition,
+  year: number
+): { prev: number | null; next: number | null } {
+  requireSupportedCalendarYear(definition, year);
+  const [minimumYear, maximumYear] = supportedYearRange(definition);
+  return { prev: year === minimumYear ? null : year - 1, next: year === maximumYear ? null : year + 1 };
 }
 
-// Interleaved prev/next across special-day slots and safe year boundaries.
 export function getSegmentNeighbors(
   definition: CalendarDefinition,
   year: number,
   currentIndex: number
 ): { prev: CalendarSearch | null; next: CalendarSearch | null } {
   const segments = resolveYear(definition, year).segments;
-  const adjacentYears = getYearNeighbors(year);
-
+  const adjacentYears = getYearNeighbors(definition, year);
   let prev: CalendarSearch | null;
-  if (currentIndex > 0) {
-    prev = segmentToSearch(year, segments[currentIndex - 1]);
-  } else if (adjacentYears.prev == null) {
-    prev = null;
-  } else {
+  if (currentIndex > 0) prev = segmentToSearch(year, segments[currentIndex - 1]);
+  else if (adjacentYears.prev == null) prev = null;
+  else {
     const previous = resolveYear(definition, adjacentYears.prev).segments;
     prev = segmentToSearch(adjacentYears.prev, previous[previous.length - 1]);
   }
-
   let next: CalendarSearch | null;
-  if (currentIndex < segments.length - 1) {
-    next = segmentToSearch(year, segments[currentIndex + 1]);
-  } else if (adjacentYears.next == null) {
-    next = null;
-  } else {
+  if (currentIndex < segments.length - 1) next = segmentToSearch(year, segments[currentIndex + 1]);
+  else if (adjacentYears.next == null) next = null;
+  else {
     const following = resolveYear(definition, adjacentYears.next).segments;
     next = segmentToSearch(adjacentYears.next, following[0]);
   }
-
   return { prev, next };
 }

@@ -22,28 +22,24 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  MAX_CALENDAR_YEAR,
   MAX_DAYS_PER_MONTH,
-  MIN_CALENDAR_YEAR,
+  MAX_LEAP_INTERVAL,
+  MAX_TIMELINE_START_YEAR_MAGNITUDE,
   parseCalendarSafeInteger,
   slugSchema,
 } from "@/lib/calendar";
 
-const SAFE_INTEGER_MESSAGE = `Must be a whole number from ${MIN_CALENDAR_YEAR} to ${MAX_CALENDAR_YEAR}`;
-const safeIntegerSchema = z
-  .number()
-  .int(SAFE_INTEGER_MESSAGE)
-  .min(MIN_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE)
-  .max(MAX_CALENDAR_YEAR, SAFE_INTEGER_MESSAGE);
+const safeIntegerSchema = z.number().int();
+const yearSchema = safeIntegerSchema.min(-MAX_TIMELINE_START_YEAR_MAGNITUDE).max(MAX_TIMELINE_START_YEAR_MAGNITUDE);
+const nameSchema = z.string().trim().min(1, "Required").max(100);
 const monthDaysSchema = safeIntegerSchema
   .min(1, "Must be at least 1 day")
   .max(MAX_DAYS_PER_MONTH, `Must be at most ${MAX_DAYS_PER_MONTH} days`);
 
 const monthSchema = z
   .object({
-    name: z.string().min(1, "Required"),
+    name: nameSchema,
     days: monthDaysSchema,
     leap_days: monthDaysSchema.nullable().optional(),
   })
@@ -54,32 +50,26 @@ const monthSchema = z
 
 const specialDaySchema = z.object({
   slug: slugSchema,
-  name: z.string().min(1, "Required"),
+  name: nameSchema,
   after_month: safeIntegerSchema.min(0, "Cannot be negative"),
   leap_only: z.boolean(),
 });
 
 const formSchema = z
   .object({
-    name: z.string().min(1, "Required"),
-    weekdays: z.array(z.object({ value: z.string().min(1, "Required") })).min(1, "Add at least one weekday"),
-    months: z.array(monthSchema).min(1, "Add at least one month"),
-    special_days: z.array(specialDaySchema),
+    name: nameSchema,
+    weekdays: z
+      .array(z.object({ value: nameSchema }))
+      .min(1, "Add at least one weekday")
+      .max(100),
+    months: z.array(monthSchema).min(1, "Add at least one month").max(100),
+    special_days: z.array(specialDaySchema).max(100),
     leap_enabled: z.boolean(),
-    leap_interval: safeIntegerSchema.min(1, "Must be at least 1"),
-    leap_start_year: safeIntegerSchema,
-    default_year: safeIntegerSchema,
-    default_month: safeIntegerSchema.min(1),
+    leap_interval: safeIntegerSchema.min(1, "Must be at least 1").max(MAX_LEAP_INTERVAL),
+    leap_start_year: yearSchema,
+    timeline_start_year: yearSchema,
   })
   .superRefine((values, context) => {
-    if (values.default_month > values.months.length) {
-      context.addIssue({
-        code: "custom",
-        path: ["default_month"],
-        message: "Outside configured months",
-      });
-    }
-
     const seenSlugs = new Set<string>();
     values.special_days.forEach((special, index) => {
       if (seenSlugs.has(special.slug)) {
@@ -140,8 +130,7 @@ function toFormValues(definition: CalendarDefinition | null): CalendarFormValues
       leap_enabled: false,
       leap_interval: 4,
       leap_start_year: 0,
-      default_year: 1,
-      default_month: 1,
+      timeline_start_year: 1,
     };
   }
 
@@ -162,8 +151,7 @@ function toFormValues(definition: CalendarDefinition | null): CalendarFormValues
     leap_enabled: definition.leap != null,
     leap_interval: definition.leap?.interval ?? 4,
     leap_start_year: definition.leap?.start_year ?? 0,
-    default_year: definition.default_year,
-    default_month: definition.default_month,
+    timeline_start_year: definition.timeline_start_year,
   };
 }
 
@@ -189,16 +177,15 @@ function toDefinition(values: CalendarFormValues): CalendarDefinition {
           start_year: values.leap_start_year,
         }
       : null,
-    default_year: values.default_year,
-    default_month: values.default_month,
+    timeline_start_year: values.timeline_start_year,
   };
 }
 
 function validationPath(location: (string | number)[], values: CalendarFormValues): string | null {
   if (location[0] !== "body") return null;
 
-  const path = location.slice(1);
-  if (path.length === 1 && ["name", "default_year", "default_month"].includes(String(path[0]))) {
+  const path = location[1] === "definition" ? location.slice(2) : location.slice(1);
+  if (path.length === 1 && ["name", "timeline_start_year"].includes(String(path[0]))) {
     return String(path[0]);
   }
   if (path[0] === "weekdays") {
@@ -282,7 +269,7 @@ function CalendarEditorForm({
       form.clearErrors("root");
       await putCalendar({
         path: { slug: campaignSlug },
-        body: toDefinition(values),
+        body: { definition: toDefinition(values), current_day: calendar?.current_day ?? 0 },
         throwOnError: true,
       });
     },
@@ -555,7 +542,7 @@ function CalendarEditorForm({
                         <Input
                           type="number"
                           min={0}
-                          max={MAX_CALENDAR_YEAR}
+                          max={months.fields.length}
                           step={1}
                           {...field}
                           value={Number.isNaN(field.value) ? "" : field.value}
@@ -650,7 +637,7 @@ function CalendarEditorForm({
                       <Input
                         type="number"
                         min={1}
-                        max={MAX_CALENDAR_YEAR}
+                        max={MAX_LEAP_INTERVAL}
                         step={1}
                         {...field}
                         value={Number.isNaN(field.value) ? "" : field.value}
@@ -670,8 +657,8 @@ function CalendarEditorForm({
                     <FormControl>
                       <Input
                         type="number"
-                        min={MIN_CALENDAR_YEAR}
-                        max={MAX_CALENDAR_YEAR}
+                        min={-MAX_TIMELINE_START_YEAR_MAGNITUDE}
+                        max={MAX_TIMELINE_START_YEAR_MAGNITUDE}
                         step={1}
                         {...field}
                         value={Number.isNaN(field.value) ? "" : field.value}
@@ -686,52 +673,28 @@ function CalendarEditorForm({
           )}
         </section>
 
-        <section className="space-y-3" aria-labelledby="calendar-default-view-heading">
-          <h3 id="calendar-default-view-heading" className="text-sm font-medium">
-            Default view
+        <section className="space-y-3" aria-labelledby="calendar-timeline-heading">
+          <h3 id="calendar-timeline-heading" className="text-sm font-medium">
+            Timeline
           </h3>
           <div className="flex flex-wrap gap-3">
             <FormField
               control={form.control}
-              name="default_year"
+              name="timeline_start_year"
               render={({ field }) => (
                 <FormItem className="w-36">
-                  <FormLabel>Default year</FormLabel>
+                  <FormLabel>Timeline start year</FormLabel>
                   <FormControl>
                     <Input
                       type="number"
-                      min={MIN_CALENDAR_YEAR}
-                      max={MAX_CALENDAR_YEAR}
+                      min={-MAX_TIMELINE_START_YEAR_MAGNITUDE}
+                      max={MAX_TIMELINE_START_YEAR_MAGNITUDE}
                       step={1}
                       {...field}
                       value={Number.isNaN(field.value) ? "" : field.value}
                       onChange={(event) => field.onChange(numericInputValue(event.target.value))}
                     />
                   </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="default_month"
-              render={({ field }) => (
-                <FormItem className="w-52">
-                  <FormLabel>Default month</FormLabel>
-                  <Select value={String(field.value)} onValueChange={(value) => field.onChange(Number(value))}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a month" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {months.fields.map((item, index) => (
-                        <SelectItem key={item.id} value={String(index + 1)}>
-                          {form.watch(`months.${index}.name`) || `Month ${index + 1}`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                   <FormMessage />
                 </FormItem>
               )}
@@ -835,7 +798,7 @@ export function CalendarSettingsCard({ campaignSlug }: { campaignSlug: string })
               <DialogHeader>
                 <DialogTitle>{calendar ? "Edit calendar" : "Set up calendar"}</DialogTitle>
                 <DialogDescription>
-                  Configure the campaign&apos;s weekdays, months, special days, leap rule, and default view.
+                  Configure the campaign&apos;s weekdays, months, special days, leap rule, and timeline start year.
                 </DialogDescription>
               </DialogHeader>
               <CalendarEditorForm

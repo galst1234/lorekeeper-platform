@@ -29,7 +29,7 @@ export function CampaignCalendarPage() {
   const { data: calendar, isError, isSuccess, refetch, isFetching } = useQuery(calendarQueryOptions(slug));
 
   const definition = calendar?.definition ?? null;
-  const canonical = definition ? computeCanonicalSearch(definition, search) : null;
+  const canonical = definition ? computeCanonicalSearch(definition, search, calendar?.current_day ?? 0) : null;
 
   useEffect(() => {
     if (definition && canonical && !isSameSearch(search, canonical)) {
@@ -57,7 +57,7 @@ export function CampaignCalendarPage() {
     return <PageContainer>Loading…</PageContainer>;
   }
 
-  const year = canonical.year ?? definition.default_year;
+  const year = canonical.year ?? definition.timeline_start_year;
   if ("special" in canonical && canonical.special) {
     return (
       <SpecialDayView
@@ -69,7 +69,7 @@ export function CampaignCalendarPage() {
       />
     );
   }
-  const month = "month" in canonical && canonical.month != null ? canonical.month : definition.default_month;
+  const month = "month" in canonical && canonical.month != null ? canonical.month : 1;
   const day = "day" in canonical ? canonical.day : undefined;
   return (
     <MonthView
@@ -138,14 +138,28 @@ function SegmentNav({ slug, prev, next }: { slug: string; prev: CalendarSearch |
   );
 }
 
-function YearJump({ slug, year, search }: { slug: string; year: number; search: CalendarSearch }) {
-  const { prev, next } = getYearNeighbors(year);
+function YearJump({
+  definition,
+  slug,
+  year,
+  search,
+}: {
+  definition: CalendarDefinition;
+  slug: string;
+  year: number;
+  search: CalendarSearch;
+}) {
+  const { prev, next } = getYearNeighbors(definition, year);
 
   return (
     <div className="flex items-center justify-center gap-3 text-sm">
       {prev != null ? (
         <Button asChild variant="outline" size="sm">
-          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={calendarSearchForYear(search, prev)}>
+          <Link
+            to="/campaigns/$slug/calendar"
+            params={{ slug }}
+            search={calendarSearchForYear(definition, search, prev)}
+          >
             ← {prev}
           </Link>
         </Button>
@@ -163,7 +177,11 @@ function YearJump({ slug, year, search }: { slug: string; year: number; search: 
       <span className="font-medium">{year}</span>
       {next != null ? (
         <Button asChild variant="outline" size="sm">
-          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={calendarSearchForYear(search, next)}>
+          <Link
+            to="/campaigns/$slug/calendar"
+            params={{ slug }}
+            search={calendarSearchForYear(definition, search, next)}
+          >
             {next} →
           </Link>
         </Button>
@@ -231,7 +249,7 @@ function MonthView({
 
   return (
     <PageContainer className="max-w-2xl space-y-4">
-      <YearJump slug={slug} year={year} search={search} />
+      <YearJump definition={definition} slug={slug} year={year} search={search} />
       <div className="flex items-center justify-center">
         <h2 className="text-lg font-semibold">
           {month.name} {year}
@@ -314,7 +332,7 @@ function SpecialDayView({
 
   return (
     <PageContainer className="max-w-2xl space-y-4">
-      <YearJump slug={slug} year={year} search={search} />
+      <YearJump definition={definition} slug={slug} year={year} search={search} />
       <Card>
         <CardHeader>
           <CardTitle>{special?.name ?? slugValue}</CardTitle>
