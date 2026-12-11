@@ -91,7 +91,7 @@ export function CampaignCalendarPage() {
 
 function CurrentDateLink({ slug, currentDate }: { slug: string; currentDate: MonthDate | SpecialDate }) {
   return (
-    <div className="flex justify-center">
+    <div className="flex">
       <Button asChild variant="outline" size="sm">
         <Link to="/campaigns/$slug/calendar" params={{ slug }} search={currentDate}>
           <CalendarCheck aria-hidden="true" />
@@ -128,31 +128,78 @@ function EmptyState({ slug, isGm }: { slug: string; isGm: boolean }) {
   );
 }
 
-function SegmentNav({ slug, prev, next }: { slug: string; prev: CalendarSearch | null; next: CalendarSearch | null }) {
+function CalendarHeader({
+  definition,
+  slug,
+  year,
+  search,
+  currentDate,
+  isOnCurrentDate,
+  title,
+  prev,
+  next,
+}: {
+  definition: CalendarDefinition;
+  slug: string;
+  year: number;
+  search: CalendarSearch;
+  currentDate: MonthDate | SpecialDate;
+  isOnCurrentDate: boolean;
+  title: string;
+  prev: CalendarSearch | null;
+  next: CalendarSearch | null;
+}) {
   return (
-    <div className="flex items-center justify-between">
-      {prev ? (
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={prev}>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <YearJump definition={definition} slug={slug} year={year} search={search} />
+        {!isOnCurrentDate && <CurrentDateLink slug={slug} currentDate={currentDate} />}
+      </div>
+      <SegmentNav slug={slug} prev={prev} next={next} title={title} />
+    </div>
+  );
+}
+
+function SegmentNav({
+  slug,
+  prev,
+  next,
+  title,
+}: {
+  slug: string;
+  prev: CalendarSearch | null;
+  next: CalendarSearch | null;
+  title: string;
+}) {
+  return (
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <div className="justify-self-start">
+        {prev ? (
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/campaigns/$slug/calendar" params={{ slug }} search={prev}>
+              ← Previous
+            </Link>
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" size="sm" disabled aria-label="No previous calendar segment">
             ← Previous
-          </Link>
-        </Button>
-      ) : (
-        <Button type="button" variant="ghost" size="sm" disabled aria-label="No previous calendar segment">
-          ← Previous
-        </Button>
-      )}
-      {next ? (
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/campaigns/$slug/calendar" params={{ slug }} search={next}>
+          </Button>
+        )}
+      </div>
+      <h2 className="text-center text-xl font-semibold">{title}</h2>
+      <div className="justify-self-end">
+        {next ? (
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/campaigns/$slug/calendar" params={{ slug }} search={next}>
+              Next →
+            </Link>
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" size="sm" disabled aria-label="No next calendar segment">
             Next →
-          </Link>
-        </Button>
-      ) : (
-        <Button type="button" variant="ghost" size="sm" disabled aria-label="No next calendar segment">
-          Next →
-        </Button>
-      )}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -171,7 +218,7 @@ function YearJump({
   const { prev, next } = getYearNeighbors(definition, year);
 
   return (
-    <div className="flex items-center justify-center gap-3 text-sm">
+    <div className="flex items-center gap-3 text-sm">
       {prev != null ? (
         <Button asChild variant="outline" size="sm">
           <Link
@@ -273,58 +320,72 @@ function MonthView({
   });
 
   return (
-    <PageContainer className="max-w-2xl space-y-4">
-      <YearJump definition={definition} slug={slug} year={year} search={search} />
-      {currentDay == null && <CurrentDateLink slug={slug} currentDate={currentDate} />}
-      <div className="flex items-center justify-center">
-        <h2 className="text-lg font-semibold">
-          {month.name} {year}
-        </h2>
-      </div>
-      <SegmentNav slug={slug} prev={prev} next={next} />
-      <table className="w-full table-fixed border-separate border-spacing-1">
-        <caption className="sr-only">
-          {month.name} {year}
-        </caption>
-        <thead>
-          <tr>
-            {weekdayHeaders.map((weekday) => (
-              <th key={weekday.key} scope="col" className="pb-1 text-center text-xs font-medium text-muted-foreground">
-                {weekday.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {weeks.map((week) => (
-            <tr key={`week-${week[0]?.key}`}>
-              {week.map((cell) =>
-                cell.day == null ? (
-                  <td key={cell.key} aria-hidden="true" className="p-0" />
-                ) : (
-                  <td
-                    key={cell.key}
-                    className="p-0"
-                    aria-label={`${month.name} ${cell.day}, year ${year}`}
-                    aria-current={cell.day === currentDay ? "date" : undefined}
-                  >
-                    <div
-                      className={cn(
-                        "flex aspect-square items-center justify-center rounded-md border border-border text-sm",
-                        cell.day === highlightDay && "bg-accent text-accent-foreground",
-                        cell.day === currentDay && "ring-2 ring-primary"
-                      )}
-                    >
-                      {cell.day}
-                      {cell.day === currentDay && <span className="sr-only">Current date</span>}
-                    </div>
-                  </td>
-                )
-              )}
+    <PageContainer className="max-w-[100rem] space-y-4">
+      <CalendarHeader
+        definition={definition}
+        slug={slug}
+        year={year}
+        search={search}
+        currentDate={currentDate}
+        isOnCurrentDate={currentDay != null}
+        title={`${month.name} ${year}`}
+        prev={prev}
+        next={next}
+      />
+      <div className="overflow-hidden rounded-lg border border-border">
+        <table className="w-full table-fixed border-collapse">
+          <caption className="sr-only">
+            {month.name} {year}
+          </caption>
+          <thead>
+            <tr>
+              {weekdayHeaders.map((weekday) => (
+                <th
+                  key={weekday.key}
+                  scope="col"
+                  title={weekday.name}
+                  className="truncate border-l border-border bg-muted/40 px-1 py-2 text-center text-xs font-medium text-muted-foreground first:border-l-0"
+                >
+                  {weekday.name}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {weeks.map((week) => (
+              <tr key={`week-${week[0]?.key}`}>
+                {week.map((cell) =>
+                  cell.day == null ? (
+                    <td
+                      key={cell.key}
+                      aria-hidden="true"
+                      className="border-t border-l border-border bg-muted/20 p-0 first:border-l-0"
+                    />
+                  ) : (
+                    <td
+                      key={cell.key}
+                      className="border-t border-l border-border p-0 align-top first:border-l-0"
+                      aria-label={`${month.name} ${cell.day}, year ${year}`}
+                      aria-current={cell.day === currentDay ? "date" : undefined}
+                    >
+                      <div
+                        className={cn(
+                          "flex aspect-square flex-col p-2 text-sm",
+                          cell.day === highlightDay && "bg-accent text-accent-foreground",
+                          cell.day === currentDay && "bg-primary/5 ring-1 ring-inset ring-primary/40"
+                        )}
+                      >
+                        <span className={cn("font-medium", cell.day === currentDay && "text-primary")}>{cell.day}</span>
+                        {cell.day === currentDay && <span className="sr-only">Current date</span>}
+                      </div>
+                    </td>
+                  )
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </PageContainer>
   );
 }
@@ -362,9 +423,18 @@ function SpecialDayView({
   };
 
   return (
-    <PageContainer className="max-w-2xl space-y-4">
-      <YearJump definition={definition} slug={slug} year={year} search={search} />
-      {!isCurrentDate && <CurrentDateLink slug={slug} currentDate={currentDate} />}
+    <PageContainer className="max-w-[100rem] space-y-4">
+      <CalendarHeader
+        definition={definition}
+        slug={slug}
+        year={year}
+        search={search}
+        currentDate={currentDate}
+        isOnCurrentDate={isCurrentDate}
+        title={`${special?.name ?? slugValue} ${year}`}
+        prev={neighbors?.prev ?? null}
+        next={neighbors?.next ?? null}
+      />
       <Card className={cn(isCurrentDate && "ring-2 ring-primary")} aria-current={isCurrentDate ? "date" : undefined}>
         <CardHeader>
           <CardTitle>{special?.name ?? slugValue}</CardTitle>
@@ -384,7 +454,6 @@ function SpecialDayView({
           {!occurs && <p>This day does not occur in {year}.</p>}
         </CardContent>
       </Card>
-      {neighbors && <SegmentNav slug={slug} prev={neighbors.prev} next={neighbors.next} />}
     </PageContainer>
   );
 }
