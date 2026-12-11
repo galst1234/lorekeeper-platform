@@ -9,12 +9,16 @@ from api.models import CampaignCalendar
 from api.services.calendars.definition import CalendarDefinition
 
 
-async def get_calendar(db: AsyncSession, campaign_id: uuid.UUID) -> CampaignCalendar | None:
+async def get_calendar(
+    db: AsyncSession, campaign_id: uuid.UUID, *, for_update: bool = False
+) -> CampaignCalendar | None:
     statement = (
         select(CampaignCalendar)
         .where(CampaignCalendar.campaign_id == campaign_id)
         .execution_options(populate_existing=True)
     )
+    if for_update:
+        statement = statement.with_for_update()
     return await db.scalar(statement)
 
 

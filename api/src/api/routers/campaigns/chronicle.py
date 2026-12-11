@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from api.database import get_db
 from api.models import CampaignMember, ChronicleEntry, MemberRole, User
-from api.routers._openapi import CONFLICT, FORBIDDEN, NOT_FOUND, UNAUTHENTICATED
+from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_IN_WORLD_DATE, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.routers.common.campaign_entity import (
     CampaignEntityCreateModel,
@@ -17,7 +17,8 @@ from api.routers.common.campaign_entity import (
     CampaignEntityResponse,
 )
 from api.services import chronicle as chronicle_service
-from api.services.chronicle import EntrySlugConflictError
+from api.services.chronicle import EntrySlugConflictError, InvalidInWorldDateError
+from api.services.common.in_world_date import InWorldDate
 
 router = APIRouter(prefix="/chronicle/entries", tags=["Chronicle"])
 
@@ -46,6 +47,7 @@ class ChronicleEntryResponse(CampaignEntityResponse):
                 "slug": "the-fall-of-blackspire",
                 "title": "The Fall of Blackspire",
                 "occurred_at": "2024-01-15T19:00:00Z",
+                "in_world_date": {"start_day": 12345, "end_day": 12347},
                 "body": "The party stormed the keep at dusk.",
                 "restricted": False,
                 "tags": ["battle", "turning-point"],
@@ -58,6 +60,7 @@ class ChronicleEntryResponse(CampaignEntityResponse):
     title: str
     occurred_at: datetime
     body: str | None
+    in_world_date: InWorldDate | None
 
 
 class ChronicleEntryDetailResponse(ChronicleEntryResponse):
@@ -68,6 +71,7 @@ class ChronicleEntryDetailResponse(ChronicleEntryResponse):
                 "slug": "the-fall-of-blackspire",
                 "title": "The Fall of Blackspire",
                 "occurred_at": "2024-01-15T19:00:00Z",
+                "in_world_date": {"start_day": 12345, "end_day": 12347},
                 "body": "The party stormed the keep at dusk.",
                 "restricted": False,
                 "tags": ["battle", "turning-point"],
@@ -91,6 +95,8 @@ class CreateChronicleEntryRequest(CampaignEntityCreateModel):
                 "slug": "the-fall-of-blackspire",
                 "title": "The Fall of Blackspire",
                 "occurred_at": "2024-01-15T19:00:00Z",
+                "in_world_date": {"start_day": 12345, "end_day": 12347},
+                "advance_current_date": True,
                 "body": "The party stormed the keep at dusk.",
                 "tags": ["battle", "victory"],
             }
@@ -100,6 +106,8 @@ class CreateChronicleEntryRequest(CampaignEntityCreateModel):
     title: _NonEmptyStr
     occurred_at: AwareDatetime
     body: str | None = None
+    in_world_date: InWorldDate | None = None
+    advance_current_date: bool = False
 
 
 class PatchChronicleEntryRequest(CampaignEntityPatchModel):
@@ -107,6 +115,8 @@ class PatchChronicleEntryRequest(CampaignEntityPatchModel):
         json_schema_extra={
             "example": {
                 "title": "The Fall of Blackspire, Revised",
+                "in_world_date": {"start_day": 12345, "end_day": 12348},
+                "advance_current_date": True,
                 "body": "Updated write-up.",
                 "tags": ["battle", "turning-point"],
             }
@@ -116,6 +126,14 @@ class PatchChronicleEntryRequest(CampaignEntityPatchModel):
     title: _NonEmptyStr | MISSING = MISSING
     occurred_at: AwareDatetime | MISSING = MISSING
     body: str | MISSING | None = MISSING
+    in_world_date: InWorldDate | MISSING | None = MISSING
+    advance_current_date: bool = False
+
+
+def _in_world_date(entry: ChronicleEntry) -> InWorldDate | None:
+    if entry.in_world_start_day is None or entry.in_world_end_day is None:
+        return None
+    return InWorldDate(start_day=entry.in_world_start_day, end_day=entry.in_world_end_day)
 
 
 def _to_response(entry: ChronicleEntry) -> ChronicleEntryResponse:
@@ -125,6 +143,7 @@ def _to_response(entry: ChronicleEntry) -> ChronicleEntryResponse:
         title=entry.title,
         occurred_at=entry.occurred_at,
         body=entry.body,
+        in_world_date=_in_world_date(entry),
         restricted=entry.restricted,
         tags=entry.tags,
         created_at=entry.created_at,
@@ -143,6 +162,7 @@ def _to_detail_response(entry: ChronicleEntry) -> ChronicleEntryDetailResponse:
         title=entry.title,
         occurred_at=entry.occurred_at,
         body=entry.body,
+        in_world_date=_in_world_date(entry),
         restricted=entry.restricted,
         tags=entry.tags,
         created_at=entry.created_at,
@@ -160,7 +180,11 @@ async def list_chronicle_entries(
     return [_to_response(entry) for entry in entries]
 
 
-@router.post("", status_code=201, responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT)
+@router.post(
+    "",
+    status_code=201,
+    responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT | INVALID_IN_WORLD_DATE,
+)
 async def create_chronicle_entry(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     user: Annotated[User, Depends(get_current_user)],
@@ -180,11 +204,15 @@ async def create_chronicle_entry(
             author_id=user.id,
             restricted=body.restricted,
             tags=body.tags,
+            in_world_date=body.in_world_date,
+            advance_current_date=body.advance_current_date,
         )
     except EntrySlugConflictError:
         raise HTTPException(
             status_code=409, detail="A chronicle entry with that slug already exists in this campaign"
         ) from None
+    except InvalidInWorldDateError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     return _to_response(entry)
 
 
@@ -200,7 +228,10 @@ async def get_chronicle_entry(
     return _to_detail_response(entry)
 
 
-@router.patch("/{entry_slug}", responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND)
+@router.patch(
+    "/{entry_slug}",
+    responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | INVALID_IN_WORLD_DATE,
+)
 async def patch_chronicle_entry(
     entry_slug: str,
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
@@ -212,15 +243,20 @@ async def patch_chronicle_entry(
     entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member.role, for_update=True)
     if entry is None:
         raise HTTPException(status_code=404, detail="Chronicle entry not found")
-    updated = await chronicle_service.update_entry(
-        db,
-        entry,
-        title=body.title,
-        occurred_at=body.occurred_at,
-        body=body.body,
-        restricted=body.restricted,
-        tags=body.tags,
-    )
+    try:
+        updated = await chronicle_service.update_entry(
+            db,
+            entry,
+            title=body.title,
+            occurred_at=body.occurred_at,
+            body=body.body,
+            restricted=body.restricted,
+            tags=body.tags,
+            in_world_date=body.in_world_date,
+            advance_current_date=body.advance_current_date,
+        )
+    except InvalidInWorldDateError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     return _to_response(updated)
 
 
