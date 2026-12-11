@@ -22,14 +22,15 @@ async def upsert_calendar(
     db: AsyncSession,
     campaign_id: uuid.UUID,
     definition: CalendarDefinition,
+    current_day: int,
 ) -> CampaignCalendar:
     serialized = definition.model_dump(mode="json")
     statement = (
         pg_insert(CampaignCalendar)
-        .values(campaign_id=campaign_id, definition=serialized)
+        .values(campaign_id=campaign_id, definition=serialized, current_day=current_day)
         .on_conflict_do_update(
             constraint=CampaignCalendar.CAMPAIGN_UNIQUE_CONSTRAINT,
-            set_={"definition": serialized, "updated_at": datetime.now(UTC)},
+            set_={"definition": serialized, "current_day": current_day, "updated_at": datetime.now(UTC)},
         )
         .returning(CampaignCalendar)
     )

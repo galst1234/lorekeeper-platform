@@ -210,11 +210,13 @@ def build_campaign_calendar(
     *,
     campaign_id: uuid.UUID,
     definition: dict | None = None,
+    current_day: int = 0,
 ) -> CampaignCalendar:
     now = datetime.now(UTC)
     return CampaignCalendar(
         id=uuid.uuid4(),
         campaign_id=campaign_id,
+        current_day=current_day,
         definition=(
             definition
             if definition is not None

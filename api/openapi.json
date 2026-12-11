@@ -2142,7 +2142,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CalendarDefinition"
+                "$ref": "#/components/schemas/CalendarUpsert"
               }
             }
           }
@@ -2408,15 +2408,18 @@
           },
           "name": {
             "type": "string",
+            "maxLength": 100,
             "minLength": 1,
             "title": "Name"
           },
           "weekdays": {
             "items": {
               "type": "string",
+              "maxLength": 100,
               "minLength": 1
             },
             "type": "array",
+            "maxItems": 100,
             "minItems": 1,
             "title": "Weekdays"
           },
@@ -2425,6 +2428,7 @@
               "$ref": "#/components/schemas/CalendarMonth"
             },
             "type": "array",
+            "maxItems": 100,
             "minItems": 1,
             "title": "Months"
           },
@@ -2433,6 +2437,7 @@
               "$ref": "#/components/schemas/SpecialDay"
             },
             "type": "array",
+            "maxItems": 100,
             "title": "Special Days"
           },
           "leap": {
@@ -2445,14 +2450,11 @@
               }
             ]
           },
-          "default_year": {
+          "timeline_start_year": {
             "type": "integer",
-            "title": "Default Year"
-          },
-          "default_month": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Default Month"
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Timeline Start Year"
           }
         },
         "type": "object",
@@ -2461,13 +2463,10 @@
           "name",
           "weekdays",
           "months",
-          "default_year",
-          "default_month"
+          "timeline_start_year"
         ],
         "title": "CalendarDefinition",
         "example": {
-          "default_month": 1,
-          "default_year": 1372,
           "leap": {
             "interval": 4,
             "start_year": 0
@@ -2498,6 +2497,7 @@
               "slug": "shieldmeet"
             }
           ],
+          "timeline_start_year": 1372,
           "weekdays": [
             "1st",
             "2nd",
@@ -2516,12 +2516,13 @@
         "properties": {
           "name": {
             "type": "string",
+            "maxLength": 100,
             "minLength": 1,
             "title": "Name"
           },
           "days": {
             "type": "integer",
-            "maximum": 366.0,
+            "maximum": 1500.0,
             "minimum": 1.0,
             "title": "Days"
           },
@@ -2529,7 +2530,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 366.0
+                "maximum": 1500.0
               },
               {
                 "type": "null"
@@ -2560,6 +2561,10 @@
           "definition": {
             "$ref": "#/components/schemas/CalendarDefinition"
           },
+          "current_day": {
+            "type": "integer",
+            "title": "Current Day"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -2575,15 +2580,15 @@
         "required": [
           "id",
           "definition",
+          "current_day",
           "created_at",
           "updated_at"
         ],
         "title": "CalendarResponse",
         "example": {
           "created_at": "2024-01-15T10:00:00Z",
+          "current_day": 30,
           "definition": {
-            "default_month": 1,
-            "default_year": 1372,
             "leap": {
               "interval": 4,
               "start_year": 0
@@ -2614,6 +2619,7 @@
                 "slug": "shieldmeet"
               }
             ],
+            "timeline_start_year": 1372,
             "weekdays": [
               "1st",
               "2nd",
@@ -2629,6 +2635,71 @@
           },
           "id": "b5d3c2e1-f406-489a-bcde-f01234567890",
           "updated_at": "2024-01-15T10:00:00Z"
+        }
+      },
+      "CalendarUpsert": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/CalendarDefinition"
+          },
+          "current_day": {
+            "type": "integer",
+            "title": "Current Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "definition",
+          "current_day"
+        ],
+        "title": "CalendarUpsert",
+        "example": {
+          "current_day": 30,
+          "definition": {
+            "leap": {
+              "interval": 4,
+              "start_year": 0
+            },
+            "months": [
+              {
+                "days": 30,
+                "name": "Hammer"
+              },
+              {
+                "days": 30,
+                "name": "Alturiak"
+              }
+            ],
+            "name": "Calendar of Harptos",
+            "schema_version": 1,
+            "special_days": [
+              {
+                "after_month": 1,
+                "leap_only": false,
+                "name": "Midsummer",
+                "slug": "midsummer"
+              },
+              {
+                "after_month": 1,
+                "leap_only": true,
+                "name": "Shieldmeet",
+                "slug": "shieldmeet"
+              }
+            ],
+            "timeline_start_year": 1372,
+            "weekdays": [
+              "1st",
+              "2nd",
+              "3rd",
+              "4th",
+              "5th",
+              "6th",
+              "7th",
+              "8th",
+              "9th",
+              "10th"
+            ]
+          }
         }
       },
       "CampaignResponse": {
@@ -3425,6 +3496,8 @@
           },
           "start_year": {
             "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
             "title": "Start Year"
           }
         },
@@ -3839,11 +3912,13 @@
         "properties": {
           "slug": {
             "type": "string",
+            "maxLength": 100,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\z",
             "title": "Slug"
           },
           "name": {
             "type": "string",
+            "maxLength": 100,
             "minLength": 1,
             "title": "Name"
           },
