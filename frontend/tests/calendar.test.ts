@@ -3,6 +3,7 @@ import test from "node:test";
 import type { CalendarDefinition } from "../src/api/generated/types.gen.ts";
 import type { MonthDate, ResolvedSegment, SpecialDate } from "../src/lib/calendar.ts";
 import * as calendar from "../src/lib/calendar.ts";
+import { entriesCoveringDay } from "../src/lib/calendar-entries.ts";
 import {
   calendarFormSchema,
   currentDatePickerState,
@@ -12,6 +13,53 @@ import {
   toFormValues,
   validationPath,
 } from "../src/lib/calendar-settings.ts";
+
+test("calendar entries cover inclusive endpoints and preserve server ordering", () => {
+  const entries = [
+    { slug: "spanning", in_world_date: { start_day: -2, end_day: 2 } },
+    { slug: "single", in_world_date: { start_day: 0, end_day: 0 } },
+    { slug: "later", in_world_date: { start_day: 2, end_day: 4 } },
+  ];
+  assert.deepEqual(entriesCoveringDay(entries, -3), []);
+  assert.deepEqual(entriesCoveringDay(entries, -2), [entries[0]]);
+  assert.deepEqual(entriesCoveringDay(entries, 0), [entries[0], entries[1]]);
+  assert.deepEqual(entriesCoveringDay(entries, 2), [entries[0], entries[2]]);
+  assert.deepEqual(entriesCoveringDay(entries, 5), []);
+  assert.deepEqual(entriesCoveringDay([], 0), []);
+});
+
+const dateRangeLabels: [MonthDate | SpecialDate, MonthDate | SpecialDate, string][] = [
+  [{ year: 1372, month: 3, day: 3 }, { year: 1372, month: 3, day: 3 }, "Ches 3, 1372"],
+  [{ year: 1372, month: 3, day: 3 }, { year: 1372, month: 3, day: 5 }, "Ches 3 – 5, 1372"],
+  [{ year: 1372, month: 3, day: 30 }, { year: 1372, month: 4, day: 2 }, "Ches 30, 1372 – Tarsakh 2, 1372"],
+  [{ year: 1372, month: 12, day: 30 }, { year: 1373, month: 1, day: 1 }, "Nightal 30, 1372 – Hammer 1, 1373"],
+  [{ year: 1372, month: 3, day: 3 }, { year: 1373, month: 3, day: 5 }, "Ches 3, 1372 – Ches 5, 1373"],
+  [{ year: 1372, special: "shieldmeet" }, { year: 1372, special: "shieldmeet" }, "Shieldmeet, 1372"],
+  [{ year: 1372, special: "midsummer" }, { year: 1372, special: "shieldmeet" }, "Midsummer, 1372 – Shieldmeet, 1372"],
+  [{ year: 1372, month: 7, day: 30 }, { year: 1372, special: "shieldmeet" }, "Flamerule 30, 1372 – Shieldmeet, 1372"],
+  [{ year: 1372, special: "shieldmeet" }, { year: 1372, month: 8, day: 2 }, "Shieldmeet, 1372 – Eleasis 2, 1372"],
+];
+for (const [startDate, endDate, expectedLabel] of dateRangeLabels) {
+  test(`in-world date label: ${expectedLabel}`, () => {
+    const definition = harptos();
+    assert.equal(
+      calendar.formatInWorldDateRange(definition, {
+        start_day: calendar.dateToDay(definition, startDate),
+        end_day: calendar.dateToDay(definition, endDate),
+      }),
+      expectedLabel
+    );
+  });
+}
+
+test("in-world date labels support negative years and supported day boundaries", () => {
+  const definition = gregorian();
+  const [minimumDay, maximumDay] = calendar.supportedDayRange(definition);
+  assert.equal(
+    calendar.formatInWorldDateRange(definition, { start_day: minimumDay, end_day: maximumDay }),
+    "January 1, -997976 – December 31, 1002024"
+  );
+});
 
 test("settings retain timeline position while definition edits relabel the current date", () => {
   const values = toFormValues(gregorian(), 60);

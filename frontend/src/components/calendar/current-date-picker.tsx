@@ -17,11 +17,13 @@ export function CurrentDatePicker({
   currentDay,
   onChange,
   onValidation,
+  yearLabel = "Current year",
 }: {
   definition: CalendarDefinition | null;
   currentDay: number;
   onChange: (day: number) => void;
   onValidation: (message: string | null) => void;
+  yearLabel?: string;
 }) {
   const state = useMemo(() => currentDatePickerState(definition, currentDay), [definition, currentDay]);
   // Retain incomplete input text while editing; only successful conversions update current_day.
@@ -68,7 +70,7 @@ export function CurrentDatePicker({
           name="year"
           render={({ field }) => (
             <FormItem className="w-40">
-              <FormLabel>Current year</FormLabel>
+              <FormLabel>{yearLabel}</FormLabel>
               <FormControl>
                 <Input
                   {...field}

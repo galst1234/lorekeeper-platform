@@ -1879,14 +1879,7 @@
             "description": "Conflict"
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Invalid request or in-world date; a configured calendar and supported days are required"
           }
         }
       }
@@ -2007,14 +2000,7 @@
             "description": "Not found"
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Invalid request or in-world date; a configured calendar and supported days are required"
           }
         }
       },
@@ -2222,6 +2208,68 @@
         }
       }
     },
+    "/api/v1/campaigns/{slug}/calendar/entries": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "List chronicle entries overlapping an inclusive in-world day range",
+        "operationId": "get_calendar_entries",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "start_day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Start Day"
+            }
+          },
+          {
+            "name": "end_day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "End Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEntriesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid query parameters; end_day must be >= start_day"
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{slug}/members": {
       "get": {
         "tags": [
@@ -2399,6 +2447,42 @@
         ],
         "title": "Body_upload_location_image"
       },
+      "CalendarChronicleEntry": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "in_world_date": {
+            "$ref": "#/components/schemas/InWorldDate"
+          },
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "in_world_date",
+          "restricted"
+        ],
+        "title": "CalendarChronicleEntry",
+        "example": {
+          "in_world_date": {
+            "end_day": 12347,
+            "start_day": 12345
+          },
+          "restricted": false,
+          "slug": "the-fall-of-blackspire",
+          "title": "The Fall of Blackspire"
+        }
+      },
       "CalendarDefinition": {
         "properties": {
           "schema_version": {
@@ -2509,6 +2593,35 @@
             "8th",
             "9th",
             "10th"
+          ]
+        }
+      },
+      "CalendarEntriesResponse": {
+        "properties": {
+          "chronicle_entries": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarChronicleEntry"
+            },
+            "type": "array",
+            "title": "Chronicle Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chronicle_entries"
+        ],
+        "title": "CalendarEntriesResponse",
+        "example": {
+          "chronicle_entries": [
+            {
+              "in_world_date": {
+                "end_day": 12347,
+                "start_day": 12345
+              },
+              "restricted": false,
+              "slug": "the-fall-of-blackspire",
+              "title": "The Fall of Blackspire"
+            }
           ]
         }
       },
@@ -2951,6 +3064,16 @@
             ],
             "title": "Body"
           },
+          "in_world_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InWorldDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "author": {
             "anyOf": [
               {
@@ -2973,6 +3096,7 @@
           "title",
           "occurred_at",
           "body",
+          "in_world_date",
           "author"
         ],
         "title": "ChronicleEntryDetailResponse",
@@ -2984,6 +3108,10 @@
           "body": "The party stormed the keep at dusk.",
           "created_at": "2024-01-16T02:30:00Z",
           "id": "a4c2b1d0-e3f5-4789-abcd-ef0123456789",
+          "in_world_date": {
+            "end_day": 12347,
+            "start_day": 12345
+          },
           "occurred_at": "2024-01-15T19:00:00Z",
           "restricted": false,
           "slug": "the-fall-of-blackspire",
@@ -3046,6 +3174,16 @@
               }
             ],
             "title": "Body"
+          },
+          "in_world_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InWorldDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3058,13 +3196,18 @@
           "updated_at",
           "title",
           "occurred_at",
-          "body"
+          "body",
+          "in_world_date"
         ],
         "title": "ChronicleEntryResponse",
         "example": {
           "body": "The party stormed the keep at dusk.",
           "created_at": "2024-01-16T02:30:00Z",
           "id": "a4c2b1d0-e3f5-4789-abcd-ef0123456789",
+          "in_world_date": {
+            "end_day": 12347,
+            "start_day": 12345
+          },
           "occurred_at": "2024-01-15T19:00:00Z",
           "restricted": false,
           "slug": "the-fall-of-blackspire",
@@ -3214,6 +3357,21 @@
               }
             ],
             "title": "Body"
+          },
+          "in_world_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InWorldDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "advance_current_date": {
+            "type": "boolean",
+            "title": "Advance Current Date",
+            "default": false
           }
         },
         "type": "object",
@@ -3224,7 +3382,12 @@
         ],
         "title": "CreateChronicleEntryRequest",
         "example": {
+          "advance_current_date": true,
           "body": "The party stormed the keep at dusk.",
+          "in_world_date": {
+            "end_day": 12347,
+            "start_day": 12345
+          },
           "occurred_at": "2024-01-15T19:00:00Z",
           "slug": "the-fall-of-blackspire",
           "tags": [
@@ -3354,6 +3517,28 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InWorldDate": {
+        "properties": {
+          "start_day": {
+            "type": "integer",
+            "title": "Start Day"
+          },
+          "end_day": {
+            "type": "integer",
+            "title": "End Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_day",
+          "end_day"
+        ],
+        "title": "InWorldDate",
+        "example": {
+          "end_day": 12347,
+          "start_day": 12345
+        }
       },
       "InviteResponse": {
         "properties": {
@@ -3798,12 +3983,32 @@
               }
             ],
             "title": "Body"
+          },
+          "in_world_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InWorldDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "advance_current_date": {
+            "type": "boolean",
+            "title": "Advance Current Date",
+            "default": false
           }
         },
         "type": "object",
         "title": "PatchChronicleEntryRequest",
         "example": {
+          "advance_current_date": true,
           "body": "Updated write-up.",
+          "in_world_date": {
+            "end_day": 12348,
+            "start_day": 12345
+          },
           "tags": [
             "battle",
             "turning-point"

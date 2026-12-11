@@ -2,6 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from unittest.mock import ANY
 
+import pytest
 from fastapi import FastAPI, HTTPException
 from httpx import AsyncClient
 from pydantic_core import MISSING
@@ -10,7 +11,8 @@ from pytest_mock import MockerFixture
 from api.auth import get_current_user
 from api.models import Campaign, CampaignMember, MemberRole, User
 from api.routers.campaigns.dependencies import require_campaign_member
-from api.services.chronicle import EntrySlugConflictError
+from api.services.chronicle import EntrySlugConflictError, InvalidInWorldDateError
+from api.services.common.in_world_date import InWorldDate
 from tests.helpers import build_campaign, build_chronicle_entry, build_member, build_user
 
 
@@ -32,6 +34,208 @@ def _authenticate(inner_app: FastAPI, user: User) -> None:
 # The `Z`-suffixed timestamp used in request bodies below, parsed to the aware
 # datetime Pydantic hands to the service layer — used for exact (non-ANY) assertions.
 _OCCURRED_AT = datetime(2024, 1, 15, 19, 0, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+async def test_in_world_date_rejects_reversed_range(
+    campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture, method: str
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    entry = build_chronicle_entry(campaign_id=campaign.id)
+    _allow_member(inner_app, campaign)
+    _authenticate(inner_app, build_user())
+    mock_create = mocker.patch("api.services.chronicle.create_entry", return_value=entry)
+    mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
+    mock_update = mocker.patch("api.services.chronicle.update_entry", return_value=entry)
+    path = f"/api/v1/campaigns/{campaign.slug}/chronicle/entries"
+    if method == "patch":
+        path += f"/{entry.slug}"
+
+    response = await client.request(
+        method,
+        path,
+        json={
+            "slug": entry.slug,
+            "title": entry.title,
+            "occurred_at": "2024-01-15T19:00:00Z",
+            "in_world_date": {"start_day": 10, "end_day": 9},
+        },
+    )
+
+    assert response.status_code == 422
+    assert "end_day" in str(response.json()["detail"])
+    mock_create.assert_not_called()
+    mock_get.assert_not_called()
+    mock_update.assert_not_called()
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+@pytest.mark.parametrize("date_payload", [{"start_day": -3, "end_day": 5}, None, "missing"])
+async def test_in_world_date_write_delegates_for_player(
+    campaigns_client: tuple[AsyncClient, FastAPI],
+    mocker: MockerFixture,
+    method: str,
+    date_payload: dict | str | None,
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    user = build_user()
+    entry = build_chronicle_entry(campaign_id=campaign.id, occurred_at=_OCCURRED_AT)
+    if isinstance(date_payload, dict):
+        entry.in_world_start_day = -3
+        entry.in_world_end_day = 5
+    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    _authenticate(inner_app, user)
+    mock_create = mocker.patch("api.services.chronicle.create_entry", return_value=entry)
+    mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
+    mock_update = mocker.patch("api.services.chronicle.update_entry", return_value=entry)
+    payload = {
+        "slug": entry.slug,
+        "title": entry.title,
+        "occurred_at": "2024-01-15T19:00:00Z",
+        "advance_current_date": True,
+    }
+    if date_payload != "missing":
+        payload["in_world_date"] = date_payload
+    path = f"/api/v1/campaigns/{campaign.slug}/chronicle/entries"
+    if method == "patch":
+        path += f"/{entry.slug}"
+
+    response = await client.request(method, path, json=payload)
+
+    assert response.status_code == (201 if method == "post" else 200)
+    assert response.json()["in_world_date"] == (date_payload if isinstance(date_payload, dict) else None)
+    expected_date = InWorldDate(start_day=-3, end_day=5) if isinstance(date_payload, dict) else None
+    if method == "post":
+        mock_create.assert_awaited_once_with(
+            ANY,
+            campaign_id=campaign.id,
+            slug=entry.slug,
+            title=entry.title,
+            occurred_at=_OCCURRED_AT,
+            body=None,
+            author_id=user.id,
+            restricted=False,
+            tags=[],
+            in_world_date=expected_date,
+            advance_current_date=True,
+        )
+        mock_update.assert_not_called()
+    else:
+        mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.PLAYER, for_update=True)
+        mock_update.assert_awaited_once_with(
+            ANY,
+            entry,
+            title=entry.title,
+            occurred_at=_OCCURRED_AT,
+            body=MISSING,
+            restricted=MISSING,
+            tags=MISSING,
+            in_world_date=MISSING if date_payload == "missing" else expected_date,
+            advance_current_date=True,
+        )
+        mock_create.assert_not_called()
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+@pytest.mark.parametrize(
+    "detail",
+    [
+        "An in-world date requires a calendar configured for this campaign",
+        "in_world_date days must be within -10000000..10000009",
+    ],
+)
+async def test_in_world_date_service_error_returns_422(
+    campaigns_client: tuple[AsyncClient, FastAPI],
+    mocker: MockerFixture,
+    method: str,
+    detail: str,
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    user = build_user()
+    entry = build_chronicle_entry(campaign_id=campaign.id, occurred_at=_OCCURRED_AT)
+    _allow_member(inner_app, campaign)
+    _authenticate(inner_app, user)
+    mock_create = mocker.patch("api.services.chronicle.create_entry", side_effect=InvalidInWorldDateError(detail))
+    mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
+    mock_update = mocker.patch("api.services.chronicle.update_entry", side_effect=InvalidInWorldDateError(detail))
+    path = f"/api/v1/campaigns/{campaign.slug}/chronicle/entries"
+    if method == "patch":
+        path += f"/{entry.slug}"
+
+    response = await client.request(
+        method,
+        path,
+        json={
+            "slug": entry.slug,
+            "title": entry.title,
+            "occurred_at": "2024-01-15T19:00:00Z",
+            "in_world_date": {"start_day": 1, "end_day": 2},
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == detail
+    if method == "post":
+        mock_create.assert_awaited_once_with(
+            ANY,
+            campaign_id=campaign.id,
+            slug=entry.slug,
+            title=entry.title,
+            occurred_at=_OCCURRED_AT,
+            body=None,
+            author_id=user.id,
+            restricted=False,
+            tags=[],
+            in_world_date=InWorldDate(start_day=1, end_day=2),
+            advance_current_date=False,
+        )
+        mock_update.assert_not_called()
+    else:
+        mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.GM, for_update=True)
+        mock_update.assert_awaited_once_with(
+            ANY,
+            entry,
+            title=entry.title,
+            occurred_at=_OCCURRED_AT,
+            body=MISSING,
+            restricted=MISSING,
+            tags=MISSING,
+            in_world_date=InWorldDate(start_day=1, end_day=2),
+            advance_current_date=False,
+        )
+        mock_create.assert_not_called()
+
+
+@pytest.mark.parametrize("dated", [False, True])
+async def test_in_world_date_list_and_detail_shape(
+    campaigns_client: tuple[AsyncClient, FastAPI],
+    mocker: MockerFixture,
+    dated: bool,
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    entry = build_chronicle_entry(campaign_id=campaign.id)
+    if dated:
+        entry.in_world_start_day = 0
+        entry.in_world_end_day = 0
+    _allow_member(inner_app, campaign)
+    mock_list = mocker.patch("api.services.chronicle.list_entries", return_value=[entry])
+    mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
+    path = f"/api/v1/campaigns/{campaign.slug}/chronicle/entries"
+
+    list_response = await client.get(path)
+    detail_response = await client.get(f"{path}/{entry.slug}")
+
+    assert list_response.status_code == 200
+    assert detail_response.status_code == 200
+    expected_date = {"start_day": 0, "end_day": 0} if dated else None
+    assert list_response.json()[0]["in_world_date"] == expected_date
+    assert detail_response.json()["in_world_date"] == expected_date
+    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.GM)
 
 
 # --- List ---
@@ -139,6 +343,8 @@ async def test_create_chronicle_entry_returns_201(
         author_id=user.id,
         restricted=False,
         tags=[],
+        in_world_date=None,
+        advance_current_date=False,
     )
 
 
@@ -170,6 +376,8 @@ async def test_create_chronicle_entry_sets_author_to_current_user(
         author_id=user.id,
         restricted=False,
         tags=[],
+        in_world_date=None,
+        advance_current_date=False,
     )
 
 
@@ -295,6 +503,8 @@ async def test_create_chronicle_entry_slug_conflict_returns_409(
         author_id=user.id,
         restricted=False,
         tags=[],
+        in_world_date=None,
+        advance_current_date=False,
     )
 
 
@@ -326,6 +536,8 @@ async def test_create_chronicle_entry_player_member_can_create(
         author_id=user.id,
         restricted=False,
         tags=[],
+        in_world_date=None,
+        advance_current_date=False,
     )
 
 
@@ -358,6 +570,8 @@ async def test_create_chronicle_entry_restricted_defaults_false(
         author_id=user.id,
         restricted=False,
         tags=[],
+        in_world_date=None,
+        advance_current_date=False,
     )
 
 
@@ -395,6 +609,8 @@ async def test_create_chronicle_entry_gm_can_set_restricted_true(
         author_id=user.id,
         restricted=True,
         tags=[],
+        in_world_date=None,
+        advance_current_date=False,
     )
 
 
@@ -547,7 +763,15 @@ async def test_patch_chronicle_entry_returns_200(
     assert response.json()["title"] == "New"
     mock_get.assert_awaited_once_with(ANY, campaign.id, "old-entry", MemberRole.GM, for_update=True)
     mock_update.assert_awaited_once_with(
-        ANY, entry, title="New", occurred_at=MISSING, body=MISSING, restricted=MISSING, tags=MISSING
+        ANY,
+        entry,
+        title="New",
+        occurred_at=MISSING,
+        body=MISSING,
+        restricted=MISSING,
+        tags=MISSING,
+        in_world_date=MISSING,
+        advance_current_date=False,
     )
 
 
@@ -573,7 +797,15 @@ async def test_patch_chronicle_entry_ignores_slug_and_author_id(
     assert response.json()["title"] == "Updated Title"
     mock_get.assert_awaited_once_with(ANY, campaign.id, "original-slug", MemberRole.GM, for_update=True)
     mock_update.assert_awaited_once_with(
-        ANY, entry, title="Updated Title", occurred_at=MISSING, body=MISSING, restricted=MISSING, tags=MISSING
+        ANY,
+        entry,
+        title="Updated Title",
+        occurred_at=MISSING,
+        body=MISSING,
+        restricted=MISSING,
+        tags=MISSING,
+        in_world_date=MISSING,
+        advance_current_date=False,
     )
 
 
@@ -678,7 +910,15 @@ async def test_patch_chronicle_entry_gm_can_set_restricted_true(
     assert response.json()["restricted"] is True
     mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", MemberRole.GM, for_update=True)
     mock_update.assert_awaited_once_with(
-        ANY, entry, title=MISSING, occurred_at=MISSING, body=MISSING, restricted=True, tags=MISSING
+        ANY,
+        entry,
+        title=MISSING,
+        occurred_at=MISSING,
+        body=MISSING,
+        restricted=True,
+        tags=MISSING,
+        in_world_date=MISSING,
+        advance_current_date=False,
     )
 
 
@@ -703,7 +943,15 @@ async def test_patch_chronicle_entry_player_can_update_non_restricted_fields(
     assert response.json()["title"] == "New"
     mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", MemberRole.PLAYER, for_update=True)
     mock_update.assert_awaited_once_with(
-        ANY, entry, title="New", occurred_at=MISSING, body=MISSING, restricted=MISSING, tags=MISSING
+        ANY,
+        entry,
+        title="New",
+        occurred_at=MISSING,
+        body=MISSING,
+        restricted=MISSING,
+        tags=MISSING,
+        in_world_date=MISSING,
+        advance_current_date=False,
     )
 
 

@@ -722,7 +722,8 @@ function RemoveCalendarDialog({
         <DialogHeader>
           <DialogTitle>Remove calendar?</DialogTitle>
           <DialogDescription>
-            This deletes the campaign&apos;s calendar configuration and cannot be undone.
+            This deletes the campaign&apos;s calendar configuration and cannot be undone. Chronicle entries with
+            in-world dates will have their dates hidden until a calendar is configured again.
           </DialogDescription>
         </DialogHeader>
         {failed && (

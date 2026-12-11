@@ -1,7 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { calendarEntriesQueryKey, calendarQueryOptions } from "@/api/calendar";
 import type { ChronicleEntryDetailResponse } from "@/api/generated";
 import { deleteChronicleEntryMutation, listChronicleEntriesQueryKey } from "@/api/generated/@tanstack/react-query.gen";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
@@ -9,6 +10,7 @@ import { TagRow } from "@/components/tags/tag-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatInWorldDateRange } from "@/lib/calendar";
 
 function formatOccurredAt(dateString: string): string {
   return new Date(dateString).toLocaleDateString(undefined, {
@@ -26,11 +28,13 @@ interface ChronicleEntryInfoProps {
 export function ChronicleEntryInfo({ entry, campaignSlug }: ChronicleEntryInfoProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { data: calendar } = useQuery(calendarQueryOptions(campaignSlug));
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const deleteMutation = useMutation({
     ...deleteChronicleEntryMutation(),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: calendarEntriesQueryKey(campaignSlug) });
       await queryClient.invalidateQueries({ queryKey: listChronicleEntriesQueryKey({ path: { slug: campaignSlug } }) });
       await router.navigate({ to: "/campaigns/$slug/chronicle", params: { slug: campaignSlug } });
     },
@@ -49,7 +53,12 @@ export function ChronicleEntryInfo({ entry, campaignSlug }: ChronicleEntryInfoPr
             )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {formatOccurredAt(entry.occurred_at)} - by {entry.author?.display_name ?? "Unknown"}
+            {formatOccurredAt(entry.occurred_at)}
+            {entry.in_world_date &&
+              calendar &&
+              ` · ${formatInWorldDateRange(calendar.definition, entry.in_world_date)}`}
+            {" - by "}
+            {entry.author?.display_name ?? "Unknown"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">

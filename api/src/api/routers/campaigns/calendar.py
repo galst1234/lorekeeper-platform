@@ -7,12 +7,14 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.database import get_db
-from api.models import Campaign, CampaignCalendar, CampaignMember
+from api.models import Campaign, CampaignCalendar, CampaignMember, ChronicleEntry
 from api.routers._openapi import FORBIDDEN, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member, require_campaign_owner
 from api.services import calendars as calendar_service
+from api.services import chronicle as chronicle_service
 from api.services.calendars.definition import CALENDAR_DEFINITION_EXAMPLE, CalendarDefinition
 from api.services.calendars.resolution import supported_day_range
+from api.services.common.in_world_date import InWorldDate, build_in_world_date
 
 router = APIRouter(prefix="/calendar", tags=["Calendar"])
 
@@ -53,6 +55,55 @@ class CalendarResponse(BaseModel):
     updated_at: datetime
 
 
+class CalendarChronicleEntry(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "slug": "the-fall-of-blackspire",
+                "title": "The Fall of Blackspire",
+                "in_world_date": {"start_day": 12345, "end_day": 12347},
+                "restricted": False,
+            }
+        }
+    )
+
+    slug: str
+    title: str
+    in_world_date: InWorldDate
+    restricted: bool
+
+
+class CalendarEntriesResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "chronicle_entries": [
+                    {
+                        "slug": "the-fall-of-blackspire",
+                        "title": "The Fall of Blackspire",
+                        "in_world_date": {"start_day": 12345, "end_day": 12347},
+                        "restricted": False,
+                    }
+                ]
+            }
+        }
+    )
+
+    chronicle_entries: list[CalendarChronicleEntry]
+
+
+def _to_calendar_entry(entry: ChronicleEntry) -> CalendarChronicleEntry:
+    in_world_date = build_in_world_date(entry.in_world_start_day, entry.in_world_end_day)
+    if in_world_date is None:
+        raise RuntimeError(f"Calendar overlap query returned undated chronicle entry '{entry.slug}'")
+    return CalendarChronicleEntry(
+        slug=entry.slug,
+        title=entry.title,
+        in_world_date=in_world_date,
+        restricted=entry.restricted,
+    )
+
+
 def _to_response(calendar: CampaignCalendar) -> CalendarResponse:
     return CalendarResponse(
         id=calendar.id,
@@ -72,6 +123,29 @@ async def get_calendar(
     if calendar is None:
         raise HTTPException(status_code=404, detail="No calendar configured for this campaign")
     return _to_response(calendar)
+
+
+@router.get(
+    "/entries",
+    summary="List chronicle entries overlapping an inclusive in-world day range",
+    responses=UNAUTHENTICATED
+    | FORBIDDEN
+    | NOT_FOUND
+    | {422: {"description": "Invalid query parameters; end_day must be >= start_day"}},
+)
+async def get_calendar_entries(
+    start_day: int,
+    end_day: int,
+    member: Annotated[CampaignMember, Depends(require_campaign_member)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> CalendarEntriesResponse:
+    if end_day < start_day:
+        raise HTTPException(status_code=422, detail="end_day must be >= start_day")
+    calendar = await calendar_service.get_calendar(db, member.campaign_id)
+    if calendar is None:
+        raise HTTPException(status_code=404, detail="No calendar configured for this campaign")
+    entries = await chronicle_service.list_entries_in_day_range(db, member.campaign_id, member.role, start_day, end_day)
+    return CalendarEntriesResponse(chronicle_entries=[_to_calendar_entry(entry) for entry in entries])
 
 
 @router.put("", responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND)

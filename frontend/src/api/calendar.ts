@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { getCalendarEntriesQueryKey } from "@/api/generated/@tanstack/react-query.gen";
 import { getCalendar } from "@/api/generated/sdk.gen";
 import type { CalendarResponse } from "@/api/generated/types.gen";
 
@@ -20,4 +21,10 @@ export function calendarQueryOptions(slug: string) {
     queryKey: ["campaign", slug, "calendar"],
     queryFn: () => fetchCalendar(slug),
   });
+}
+
+export function calendarEntriesQueryKey(slug: string) {
+  const [queryKey] = getCalendarEntriesQueryKey({ path: { slug }, query: { start_day: 0, end_day: 0 } });
+  // Omit the range so invalidation matches every cached range for this campaign.
+  return [{ _id: queryKey._id, baseUrl: queryKey.baseUrl, path: queryKey.path }];
 }

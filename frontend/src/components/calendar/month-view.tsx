@@ -1,4 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+import { getCalendarEntriesOptions } from "@/api/generated/@tanstack/react-query.gen";
 import type { CalendarDefinition } from "@/api/generated/types.gen";
+import { CalendarEntriesStatus } from "@/components/calendar/calendar-entries-status";
+import { CalendarEntryLinks } from "@/components/calendar/calendar-entry-links";
 import { CalendarHeader } from "@/components/calendar/calendar-navigation";
 import { PageContainer } from "@/components/layout/page-container";
 import {
@@ -8,7 +12,10 @@ import {
   resolveYear,
   type SpecialDate,
 } from "@/lib/calendar";
+import { entriesCoveringDay } from "@/lib/calendar-entries";
 import { cn } from "@/lib/utils";
+
+const DAY_ENTRY_LIMIT = 3;
 
 export function MonthView({
   definition,
@@ -34,6 +41,12 @@ export function MonthView({
   const resolved = resolveYear(definition, year);
   const index = resolved.segments.findIndex((segment) => segment.kind === "month" && segment.ordinal === monthOrdinal);
   const month = resolved.segments[index];
+  const startDay = month?.kind === "month" ? month.firstDay : 0;
+  const endDay = month?.kind === "month" ? month.firstDay + month.days - 1 : 0;
+  const entriesQuery = useQuery({
+    ...getCalendarEntriesOptions({ path: { slug }, query: { start_day: startDay, end_day: endDay } }),
+    enabled: month?.kind === "month",
+  });
   if (month?.kind !== "month") {
     return <PageContainer>Month not found.</PageContainer>;
   }
@@ -76,6 +89,12 @@ export function MonthView({
         prev={prev}
         next={next}
       />
+      <CalendarEntriesStatus
+        isPending={entriesQuery.isPending}
+        isError={entriesQuery.isError}
+        isFetching={entriesQuery.isFetching}
+        retry={() => entriesQuery.refetch()}
+      />
       <div className="overflow-hidden rounded-lg border border-border">
         <table className="w-full table-fixed border-collapse">
           <caption className="sr-only">
@@ -114,13 +133,21 @@ export function MonthView({
                     >
                       <div
                         className={cn(
-                          "flex aspect-square flex-col p-2 text-sm",
+                          "flex aspect-square min-w-0 flex-col gap-1 p-2 text-sm",
                           cell.day === highlightDay && "bg-accent text-accent-foreground",
                           cell.day === currentDay && "bg-primary/5 ring-1 ring-inset ring-primary/40"
                         )}
                       >
                         <span className={cn("font-medium", cell.day === currentDay && "text-primary")}>{cell.day}</span>
                         {cell.day === currentDay && <span className="sr-only">Current date</span>}
+                        <CalendarEntryLinks
+                          entries={entriesCoveringDay(
+                            entriesQuery.data?.chronicle_entries ?? [],
+                            month.firstDay + cell.day - 1
+                          )}
+                          slug={slug}
+                          limit={DAY_ENTRY_LIMIT}
+                        />
                       </div>
                     </td>
                   )

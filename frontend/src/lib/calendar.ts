@@ -240,6 +240,33 @@ export function dayToDate(definition: CalendarDefinition, day: number): MonthDat
   throw new Error("Day does not exist in this year");
 }
 
+export function formatInWorldDateRange(
+  definition: CalendarDefinition,
+  dateRange: { start_day: number; end_day: number }
+): string {
+  const startDate = dayToDate(definition, dateRange.start_day);
+  const endDate = dayToDate(definition, dateRange.end_day);
+
+  function formatDate(date: MonthDate | SpecialDate): string {
+    if ("special" in date) {
+      const specialDay = definition.special_days?.find((special) => special.slug === date.special);
+      return `${specialDay?.name ?? date.special}, ${date.year}`;
+    }
+    return `${definition.months[date.month - 1].name} ${date.day}, ${date.year}`;
+  }
+
+  if (dateRange.start_day === dateRange.end_day) return formatDate(startDate);
+  if (
+    "month" in startDate &&
+    "month" in endDate &&
+    startDate.year === endDate.year &&
+    startDate.month === endDate.month
+  ) {
+    return `${definition.months[startDate.month - 1].name} ${startDate.day} – ${endDate.day}, ${startDate.year}`;
+  }
+  return `${formatDate(startDate)} – ${formatDate(endDate)}`;
+}
+
 export function currentDateSearch(definition: CalendarDefinition, currentDay: number): MonthDate | SpecialDate {
   return dayToDate(definition, currentDay);
 }

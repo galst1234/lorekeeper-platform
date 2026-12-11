@@ -1,10 +1,12 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, ScrollText } from "lucide-react";
+import { calendarQueryOptions } from "@/api/calendar";
 import { listChronicleEntriesOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { MarkdownExcerpt } from "@/components/markdown/markdown-excerpt";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { formatInWorldDateRange } from "@/lib/calendar";
 import { matchesQuery } from "@/lib/search";
 
 function formatOccurredAt(dateString: string): string {
@@ -22,6 +24,7 @@ interface ChronicleSectionProps {
 
 export function ChronicleSection({ slug, query = "" }: ChronicleSectionProps) {
   const { data: entries } = useSuspenseQuery(listChronicleEntriesOptions({ path: { slug } }));
+  const { data: calendar } = useQuery(calendarQueryOptions(slug));
 
   const filtered = entries.filter((entry) => matchesQuery(entry.title, query));
   const noMatchText = `No matches for "${query}".`;
@@ -50,7 +53,12 @@ export function ChronicleSection({ slug, query = "" }: ChronicleSectionProps) {
                       <p className="font-medium hover:underline">{entry.title}</p>
                       {entry.restricted && <Badge variant="outline">Restricted</Badge>}
                     </div>
-                    <p className="text-xs text-muted-foreground">{formatOccurredAt(entry.occurred_at)}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatOccurredAt(entry.occurred_at)}
+                      {entry.in_world_date &&
+                        calendar &&
+                        ` · ${formatInWorldDateRange(calendar.definition, entry.in_world_date)}`}
+                    </p>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                 </div>
