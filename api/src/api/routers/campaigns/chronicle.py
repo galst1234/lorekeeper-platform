@@ -18,7 +18,7 @@ from api.routers.common.campaign_entity import (
 )
 from api.services import chronicle as chronicle_service
 from api.services.chronicle import EntrySlugConflictError, InvalidInWorldDateError
-from api.services.common.in_world_date import InWorldDate
+from api.services.common.in_world_date import InWorldDate, build_in_world_date
 
 router = APIRouter(prefix="/chronicle/entries", tags=["Chronicle"])
 
@@ -130,12 +130,6 @@ class PatchChronicleEntryRequest(CampaignEntityPatchModel):
     advance_current_date: bool = False
 
 
-def _in_world_date(entry: ChronicleEntry) -> InWorldDate | None:
-    if entry.in_world_start_day is None or entry.in_world_end_day is None:
-        return None
-    return InWorldDate(start_day=entry.in_world_start_day, end_day=entry.in_world_end_day)
-
-
 def _to_response(entry: ChronicleEntry) -> ChronicleEntryResponse:
     return ChronicleEntryResponse(
         id=entry.id,
@@ -143,7 +137,7 @@ def _to_response(entry: ChronicleEntry) -> ChronicleEntryResponse:
         title=entry.title,
         occurred_at=entry.occurred_at,
         body=entry.body,
-        in_world_date=_in_world_date(entry),
+        in_world_date=build_in_world_date(entry.in_world_start_day, entry.in_world_end_day),
         restricted=entry.restricted,
         tags=entry.tags,
         created_at=entry.created_at,
@@ -162,7 +156,7 @@ def _to_detail_response(entry: ChronicleEntry) -> ChronicleEntryDetailResponse:
         title=entry.title,
         occurred_at=entry.occurred_at,
         body=entry.body,
-        in_world_date=_in_world_date(entry),
+        in_world_date=build_in_world_date(entry.in_world_start_day, entry.in_world_end_day),
         restricted=entry.restricted,
         tags=entry.tags,
         created_at=entry.created_at,

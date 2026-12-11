@@ -75,6 +75,26 @@ async def list_entries(db: AsyncSession, campaign_id: uuid.UUID, requester_role:
     return list(await db.scalars(query))
 
 
+async def list_entries_in_day_range(
+    db: AsyncSession,
+    campaign_id: uuid.UUID,
+    requester_role: MemberRole,
+    start_day: int,
+    end_day: int,
+) -> list[ChronicleEntry]:
+    query = (
+        select(ChronicleEntry)
+        .where(
+            ChronicleEntry.campaign_id == campaign_id,
+            ChronicleEntry.in_world_start_day <= end_day,
+            ChronicleEntry.in_world_end_day >= start_day,
+        )
+        .order_by(ChronicleEntry.in_world_start_day, ChronicleEntry.occurred_at)
+    )
+    query = apply_visibility_filter(query, ChronicleEntry, requester_role)
+    return list(await db.scalars(query))
+
+
 async def create_entry(
     db: AsyncSession,
     campaign_id: uuid.UUID,

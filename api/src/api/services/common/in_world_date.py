@@ -12,3 +12,9 @@ class InWorldDate(BaseModel):
         if self.end_day < self.start_day:
             raise ValueError("end_day must be >= start_day")
         return self
+
+
+def build_in_world_date(start_day: int | None, end_day: int | None) -> InWorldDate | None:
+    if start_day is None or end_day is None:
+        return None
+    return InWorldDate(start_day=start_day, end_day=end_day)

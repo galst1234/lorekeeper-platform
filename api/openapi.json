@@ -2208,6 +2208,68 @@
         }
       }
     },
+    "/api/v1/campaigns/{slug}/calendar/entries": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "List chronicle entries overlapping an inclusive in-world day range",
+        "operationId": "get_calendar_entries",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "start_day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Start Day"
+            }
+          },
+          {
+            "name": "end_day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "End Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEntriesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid query parameters; end_day must be >= start_day"
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{slug}/members": {
       "get": {
         "tags": [
@@ -2385,6 +2447,42 @@
         ],
         "title": "Body_upload_location_image"
       },
+      "CalendarChronicleEntry": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "in_world_date": {
+            "$ref": "#/components/schemas/InWorldDate"
+          },
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "in_world_date",
+          "restricted"
+        ],
+        "title": "CalendarChronicleEntry",
+        "example": {
+          "in_world_date": {
+            "end_day": 12347,
+            "start_day": 12345
+          },
+          "restricted": false,
+          "slug": "the-fall-of-blackspire",
+          "title": "The Fall of Blackspire"
+        }
+      },
       "CalendarDefinition": {
         "properties": {
           "schema_version": {
@@ -2495,6 +2593,35 @@
             "8th",
             "9th",
             "10th"
+          ]
+        }
+      },
+      "CalendarEntriesResponse": {
+        "properties": {
+          "chronicle_entries": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarChronicleEntry"
+            },
+            "type": "array",
+            "title": "Chronicle Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chronicle_entries"
+        ],
+        "title": "CalendarEntriesResponse",
+        "example": {
+          "chronicle_entries": [
+            {
+              "in_world_date": {
+                "end_day": 12347,
+                "start_day": 12345
+              },
+              "restricted": false,
+              "slug": "the-fall-of-blackspire",
+              "title": "The Fall of Blackspire"
+            }
           ]
         }
       },
