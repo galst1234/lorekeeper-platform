@@ -39,6 +39,7 @@ export const calendarSearchSchema = z
 export type CalendarSearch = z.infer<typeof calendarSearchSchema>;
 export type MonthDate = Readonly<{ year: number; month: number; day: number }>;
 export type SpecialDate = Readonly<{ year: number; special: string }>;
+export type CanonicalCalendarSearch = { year: number; special: string } | { year: number; month: number; day?: number };
 
 export type ResolvedMonth = {
   kind: "month";
@@ -239,15 +240,18 @@ export function dayToDate(definition: CalendarDefinition, day: number): MonthDat
   throw new Error("Day does not exist in this year");
 }
 
-// Full canonical search for the browse route, needing the loaded definition.
-// Feeding the output back is idempotent. The current-day fallback is temporary
-// until the browse view gains its current-date controls.
+export function currentDateSearch(definition: CalendarDefinition, currentDay: number): MonthDate | SpecialDate {
+  return dayToDate(definition, currentDay);
+}
+
+// Full canonical search for the browse route, needing the loaded calendar.
+// Feeding the output back is idempotent.
 export function computeCanonicalSearch(
   definition: CalendarDefinition,
   search: CalendarSearch,
-  currentDay = 0
-): CalendarSearch {
-  const currentDate = dayToDate(definition, currentDay);
+  currentDay: number
+): CanonicalCalendarSearch {
+  const currentDate = currentDateSearch(definition, currentDay);
   const year = search.year != null && isSupportedCalendarYear(definition, search.year) ? search.year : currentDate.year;
   const fallbackMonth = "month" in currentDate ? currentDate.month : 1;
   if ("special" in search && search.special) {

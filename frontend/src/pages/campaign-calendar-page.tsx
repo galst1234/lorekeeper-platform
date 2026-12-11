@@ -1,21 +1,26 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { CalendarCheck } from "lucide-react";
 import { useEffect } from "react";
 import { calendarQueryOptions } from "@/api/calendar";
 import { getCampaignOptions } from "@/api/generated/@tanstack/react-query.gen";
 import type { CalendarDefinition } from "@/api/generated/types.gen";
 import { CalendarLoadError } from "@/components/calendar/calendar-load-error";
 import { PageContainer } from "@/components/layout/page-container";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   type CalendarSearch,
   calendarSearchForYear,
   computeCanonicalSearch,
+  currentDateSearch,
   getSegmentNeighbors,
   getYearNeighbors,
   isSameSearch,
+  type MonthDate,
   resolveYear,
+  type SpecialDate,
 } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +34,7 @@ export function CampaignCalendarPage() {
   const { data: calendar, isError, isSuccess, refetch, isFetching } = useQuery(calendarQueryOptions(slug));
 
   const definition = calendar?.definition ?? null;
-  const canonical = definition ? computeCanonicalSearch(definition, search, calendar?.current_day ?? 0) : null;
+  const canonical = calendar ? computeCanonicalSearch(calendar.definition, search, calendar.current_day) : null;
 
   useEffect(() => {
     if (definition && canonical && !isSameSearch(search, canonical)) {
@@ -50,15 +55,16 @@ export function CampaignCalendarPage() {
     );
   }
   if (!isSuccess) return <PageContainer>Loading…</PageContainer>;
-  if (!definition || !canonical) {
+  if (!calendar || !definition || !canonical) {
     return <EmptyState slug={slug} isGm={campaign.role === "gm"} />;
   }
   if (!isSameSearch(search, canonical)) {
     return <PageContainer>Loading…</PageContainer>;
   }
 
-  const year = canonical.year ?? definition.timeline_start_year;
-  if ("special" in canonical && canonical.special) {
+  const currentDate = currentDateSearch(definition, calendar.current_day);
+  const year = canonical.year;
+  if ("special" in canonical) {
     return (
       <SpecialDayView
         definition={definition}
@@ -66,20 +72,33 @@ export function CampaignCalendarPage() {
         slug={slug}
         slugValue={canonical.special}
         search={canonical}
+        currentDate={currentDate}
       />
     );
   }
-  const month = "month" in canonical && canonical.month != null ? canonical.month : 1;
-  const day = "day" in canonical ? canonical.day : undefined;
   return (
     <MonthView
       definition={definition}
       year={year}
       slug={slug}
-      monthOrdinal={month}
-      highlightDay={day}
+      monthOrdinal={canonical.month}
+      highlightDay={canonical.day}
       search={canonical}
+      currentDate={currentDate}
     />
+  );
+}
+
+function CurrentDateLink({ slug, currentDate }: { slug: string; currentDate: MonthDate | SpecialDate }) {
+  return (
+    <div className="flex justify-center">
+      <Button asChild variant="outline" size="sm">
+        <Link to="/campaigns/$slug/calendar" params={{ slug }} search={currentDate}>
+          <CalendarCheck aria-hidden="true" />
+          Go to current date
+        </Link>
+      </Button>
+    </div>
   );
 }
 
@@ -207,6 +226,7 @@ function MonthView({
   monthOrdinal,
   highlightDay,
   search,
+  currentDate,
 }: {
   definition: CalendarDefinition;
   year: number;
@@ -214,7 +234,12 @@ function MonthView({
   monthOrdinal: number;
   highlightDay?: number;
   search: CalendarSearch;
+  currentDate: MonthDate | SpecialDate;
 }) {
+  const currentDay =
+    "month" in currentDate && currentDate.year === year && currentDate.month === monthOrdinal
+      ? currentDate.day
+      : undefined;
   const resolved = resolveYear(definition, year);
   const index = resolved.segments.findIndex((segment) => segment.kind === "month" && segment.ordinal === monthOrdinal);
   const month = resolved.segments[index];
@@ -250,6 +275,7 @@ function MonthView({
   return (
     <PageContainer className="max-w-2xl space-y-4">
       <YearJump definition={definition} slug={slug} year={year} search={search} />
+      {currentDay == null && <CurrentDateLink slug={slug} currentDate={currentDate} />}
       <div className="flex items-center justify-center">
         <h2 className="text-lg font-semibold">
           {month.name} {year}
@@ -280,15 +306,17 @@ function MonthView({
                     key={cell.key}
                     className="p-0"
                     aria-label={`${month.name} ${cell.day}, year ${year}`}
-                    aria-current={cell.day === highlightDay ? "date" : undefined}
+                    aria-current={cell.day === currentDay ? "date" : undefined}
                   >
                     <div
                       className={cn(
                         "flex aspect-square items-center justify-center rounded-md border border-border text-sm",
-                        cell.day === highlightDay && "bg-primary text-primary-foreground"
+                        cell.day === highlightDay && "bg-accent text-accent-foreground",
+                        cell.day === currentDay && "ring-2 ring-primary"
                       )}
                     >
                       {cell.day}
+                      {cell.day === currentDay && <span className="sr-only">Current date</span>}
                     </div>
                   </td>
                 )
@@ -307,13 +335,16 @@ function SpecialDayView({
   slug,
   slugValue,
   search,
+  currentDate,
 }: {
   definition: CalendarDefinition;
   year: number;
   slug: string;
   slugValue: string;
   search: CalendarSearch;
+  currentDate: MonthDate | SpecialDate;
 }) {
+  const isCurrentDate = "special" in currentDate && currentDate.year === year && currentDate.special === slugValue;
   const special = (definition.special_days ?? []).find((candidate) => candidate.slug === slugValue);
   const resolved = resolveYear(definition, year);
   const index = resolved.segments.findIndex((segment) => segment.kind === "special" && segment.slug === slugValue);
@@ -333,9 +364,15 @@ function SpecialDayView({
   return (
     <PageContainer className="max-w-2xl space-y-4">
       <YearJump definition={definition} slug={slug} year={year} search={search} />
-      <Card>
+      {!isCurrentDate && <CurrentDateLink slug={slug} currentDate={currentDate} />}
+      <Card className={cn(isCurrentDate && "ring-2 ring-primary")} aria-current={isCurrentDate ? "date" : undefined}>
         <CardHeader>
           <CardTitle>{special?.name ?? slugValue}</CardTitle>
+          {isCurrentDate && (
+            <Badge variant="secondary" className="w-fit">
+              Current date
+            </Badge>
+          )}
         </CardHeader>
         <CardContent className="space-y-2 text-muted-foreground">
           {special && (

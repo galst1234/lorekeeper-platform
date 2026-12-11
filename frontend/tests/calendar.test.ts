@@ -445,7 +445,7 @@ test("changing year preserves an inactive leap-only special", () => {
     false
   );
   assert.deepEqual(targetSearch, { year: 1373, special: "shieldmeet" });
-  assert.deepEqual(calendar.computeCanonicalSearch(definition, targetSearch), targetSearch);
+  assert.deepEqual(calendar.computeCanonicalSearch(definition, targetSearch, 0), targetSearch);
 });
 test("year and segment neighbors stop at definition-relative bounds", () => {
   const definition = small(3_000_000);
@@ -463,10 +463,74 @@ test("URL integers have a bounded parse guard and canonical years use the suppor
   for (const value of ["1".repeat(10000), "9007199254740992", "1.5", Number.NaN, Number.POSITIVE_INFINITY])
     assert.equal(calendar.parseCalendarSafeInteger(value), undefined);
   assert.equal(calendar.parseCalendarSafeInteger(" -3000000 "), -3_000_000);
-  assert.deepEqual(calendar.computeCanonicalSearch(gregorian(), { year: 1_002_025, month: 1 }), {
+  assert.deepEqual(calendar.computeCanonicalSearch(gregorian(), { year: 1_002_025, month: 1 }, 0), {
     year: 2024,
     month: 1,
   });
+});
+
+test("current-date searches select a month day or a special-day panel", () => {
+  assert.deepEqual(calendar.currentDateSearch(gregorian(), 60), { year: 2024, month: 3, day: 1 });
+  assert.deepEqual(calendar.currentDateSearch(harptos(), 213), { year: 1372, special: "shieldmeet" });
+});
+
+test("canonical search defaults to the campaign's current month day", () => {
+  const definition = gregorian();
+  const currentDay = calendar.dateToDay(definition, { year: 2025, month: 3, day: 12 });
+  assert.deepEqual(calendar.computeCanonicalSearch(definition, {}, currentDay), { year: 2025, month: 3, day: 12 });
+  assert.deepEqual(calendar.computeCanonicalSearch(definition, { month: 2 }, currentDay), { year: 2025, month: 2 });
+  assert.deepEqual(calendar.computeCanonicalSearch(definition, { year: 2026, day: 15 }, currentDay), {
+    year: 2026,
+    month: 3,
+    day: 15,
+  });
+});
+
+test("canonical search opens on the current special day and defaults month views to month one", () => {
+  const definition = harptos();
+  assert.deepEqual(calendar.computeCanonicalSearch(definition, {}, 213), { year: 1372, special: "shieldmeet" });
+  assert.deepEqual(calendar.computeCanonicalSearch(definition, { year: 1373 }, 213), { year: 1373, month: 1 });
+  assert.deepEqual(calendar.computeCanonicalSearch(definition, { day: 2 }, 213), { year: 1372, month: 1, day: 2 });
+  assert.deepEqual(calendar.computeCanonicalSearch(definition, { special: "unknown" }, 213), {
+    year: 1372,
+    month: 1,
+  });
+});
+
+test("invalid URL years fall back to the current date's year", () => {
+  const definition = gregorian();
+  const currentDay = calendar.dateToDay(definition, { year: 2025, month: 3, day: 12 });
+  for (const year of ["invalid", "1.5", "9007199254740992", -997977, 1002025]) {
+    const search = calendar.calendarSearchSchema.parse({ year, month: 2, day: 28 });
+    assert.deepEqual(calendar.computeCanonicalSearch(definition, search, currentDay), {
+      year: 2025,
+      month: 2,
+      day: 28,
+    });
+  }
+});
+
+test("canonical searches remain idempotent for current dates and invalid positions", () => {
+  for (const [definition, currentDay] of [
+    [gregorian(), 60],
+    [harptos(), 213],
+  ] as const) {
+    for (const input of [
+      {},
+      { year: "invalid" },
+      { year: 1002025, month: 1000, day: 1501 },
+      { month: -1, day: 0 },
+      { special: "unknown" },
+      { year: 1373, special: "shieldmeet" },
+    ]) {
+      const canonical = calendar.computeCanonicalSearch(
+        definition,
+        calendar.calendarSearchSchema.parse(input),
+        currentDay
+      );
+      assert.deepEqual(calendar.computeCanonicalSearch(definition, canonical, currentDay), canonical);
+    }
+  }
 });
 
 test("maximum leap interval retains exact day lookup", () => {
