@@ -13,7 +13,10 @@ import {
 } from "./calendar.ts";
 
 const safeIntegerSchema = z.number().int();
-const yearSchema = safeIntegerSchema.min(-MAX_TIMELINE_START_YEAR_MAGNITUDE).max(MAX_TIMELINE_START_YEAR_MAGNITUDE);
+export const yearSchema = safeIntegerSchema
+  .min(-MAX_TIMELINE_START_YEAR_MAGNITUDE)
+  .max(MAX_TIMELINE_START_YEAR_MAGNITUDE);
+export const leapIntervalSchema = safeIntegerSchema.min(1, "Must be at least 1").max(MAX_LEAP_INTERVAL);
 const nameSchema = z.string().trim().min(1, "Required").max(100);
 const monthDaysSchema = safeIntegerSchema
   .min(1, "Must be at least 1 day")
@@ -47,7 +50,7 @@ export const definitionFormSchema = z
     months: z.array(monthSchema).min(1, "Add at least one month").max(100),
     special_days: z.array(specialDaySchema).max(100),
     leap_enabled: z.boolean(),
-    leap_interval: safeIntegerSchema.min(1, "Must be at least 1").max(MAX_LEAP_INTERVAL),
+    leap_interval: leapIntervalSchema,
     leap_start_year: yearSchema,
     timeline_start_year: yearSchema,
   })

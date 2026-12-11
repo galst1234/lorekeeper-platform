@@ -32,9 +32,11 @@ import {
   type CalendarFormValues,
   calendarFormSchema,
   editedCalendarDefinition,
+  leapIntervalSchema,
   toDefinition,
   toFormValues,
   validationPath,
+  yearSchema,
 } from "@/lib/calendar-settings";
 
 interface ValidationDetail {
@@ -455,12 +457,11 @@ function CalendarEditorForm({
                       field.onChange(enabled);
                       if (enabled) return;
 
-                      const interval = form.getValues("leap_interval");
-                      const startYear = form.getValues("leap_start_year");
-                      if (!Number.isSafeInteger(interval) || interval < 1) {
+                      // Hidden leap fields still validate, so reset any value they would reject.
+                      if (!leapIntervalSchema.safeParse(form.getValues("leap_interval")).success) {
                         form.setValue("leap_interval", 4);
                       }
-                      if (!Number.isSafeInteger(startYear)) {
+                      if (!yearSchema.safeParse(form.getValues("leap_start_year")).success) {
                         form.setValue("leap_start_year", 0);
                       }
                       form.clearErrors(["leap_interval", "leap_start_year"]);
