@@ -1,13 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
-import { z } from "zod";
 import { calendarQueryOptions } from "@/api/calendar";
 import { deleteCalendar, putCalendar } from "@/api/generated/sdk.gen";
-import type { CalendarDefinition, CalendarResponse } from "@/api/generated/types.gen";
+import type { CalendarResponse } from "@/api/generated/types.gen";
 import { CalendarLoadError } from "@/components/calendar/calendar-load-error";
+import { CurrentDatePicker } from "@/components/calendar/current-date-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,82 +27,15 @@ import {
   MAX_LEAP_INTERVAL,
   MAX_TIMELINE_START_YEAR_MAGNITUDE,
   parseCalendarSafeInteger,
-  slugSchema,
 } from "@/lib/calendar";
-
-const safeIntegerSchema = z.number().int();
-const yearSchema = safeIntegerSchema.min(-MAX_TIMELINE_START_YEAR_MAGNITUDE).max(MAX_TIMELINE_START_YEAR_MAGNITUDE);
-const nameSchema = z.string().trim().min(1, "Required").max(100);
-const monthDaysSchema = safeIntegerSchema
-  .min(1, "Must be at least 1 day")
-  .max(MAX_DAYS_PER_MONTH, `Must be at most ${MAX_DAYS_PER_MONTH} days`);
-
-const monthSchema = z
-  .object({
-    name: nameSchema,
-    days: monthDaysSchema,
-    leap_days: monthDaysSchema.nullable().optional(),
-  })
-  .refine((month) => month.leap_days == null || month.leap_days >= month.days, {
-    message: "Leap days must be at least the regular days",
-    path: ["leap_days"],
-  });
-
-const specialDaySchema = z.object({
-  slug: slugSchema,
-  name: nameSchema,
-  after_month: safeIntegerSchema.min(0, "Cannot be negative"),
-  leap_only: z.boolean(),
-});
-
-const formSchema = z
-  .object({
-    name: nameSchema,
-    weekdays: z
-      .array(z.object({ value: nameSchema }))
-      .min(1, "Add at least one weekday")
-      .max(100),
-    months: z.array(monthSchema).min(1, "Add at least one month").max(100),
-    special_days: z.array(specialDaySchema).max(100),
-    leap_enabled: z.boolean(),
-    leap_interval: safeIntegerSchema.min(1, "Must be at least 1").max(MAX_LEAP_INTERVAL),
-    leap_start_year: yearSchema,
-    timeline_start_year: yearSchema,
-  })
-  .superRefine((values, context) => {
-    const seenSlugs = new Set<string>();
-    values.special_days.forEach((special, index) => {
-      if (seenSlugs.has(special.slug)) {
-        context.addIssue({
-          code: "custom",
-          path: ["special_days", index, "slug"],
-          message: "Duplicate slug",
-        });
-      }
-      seenSlugs.add(special.slug);
-
-      if (special.after_month > values.months.length) {
-        context.addIssue({
-          code: "custom",
-          path: ["special_days", index, "after_month"],
-          message: "Outside configured months",
-        });
-      }
-    });
-
-    const hasLeapEffect =
-      values.months.some((month) => month.leap_days != null) ||
-      values.special_days.some((special) => special.leap_only);
-    if (hasLeapEffect && !values.leap_enabled) {
-      context.addIssue({
-        code: "custom",
-        path: ["leap_enabled"],
-        message: "Enable a leap rule to use leap effects",
-      });
-    }
-  });
-
-type CalendarFormValues = z.infer<typeof formSchema>;
+import {
+  type CalendarFormValues,
+  calendarFormSchema,
+  editedCalendarDefinition,
+  toDefinition,
+  toFormValues,
+  validationPath,
+} from "@/lib/calendar-settings";
 
 interface ValidationDetail {
   loc?: (string | number)[];
@@ -118,113 +51,6 @@ function slugify(name: string): string {
 
 function numericInputValue(value: string): number {
   return parseCalendarSafeInteger(value) ?? Number.NaN;
-}
-
-function toFormValues(definition: CalendarDefinition | null): CalendarFormValues {
-  if (!definition) {
-    return {
-      name: "",
-      weekdays: [{ value: "Day 1" }],
-      months: [{ name: "Month 1", days: 30, leap_days: null }],
-      special_days: [],
-      leap_enabled: false,
-      leap_interval: 4,
-      leap_start_year: 0,
-      timeline_start_year: 1,
-    };
-  }
-
-  return {
-    name: definition.name,
-    weekdays: definition.weekdays.map((value) => ({ value })),
-    months: definition.months.map((month) => ({
-      name: month.name,
-      days: month.days,
-      leap_days: month.leap_days ?? null,
-    })),
-    special_days: (definition.special_days ?? []).map((special) => ({
-      slug: special.slug,
-      name: special.name,
-      after_month: special.after_month,
-      leap_only: special.leap_only ?? false,
-    })),
-    leap_enabled: definition.leap != null,
-    leap_interval: definition.leap?.interval ?? 4,
-    leap_start_year: definition.leap?.start_year ?? 0,
-    timeline_start_year: definition.timeline_start_year,
-  };
-}
-
-function toDefinition(values: CalendarFormValues): CalendarDefinition {
-  return {
-    schema_version: 1,
-    name: values.name,
-    weekdays: values.weekdays.map((weekday) => weekday.value),
-    months: values.months.map((month) => ({
-      name: month.name,
-      days: month.days,
-      ...(month.leap_days != null ? { leap_days: month.leap_days } : {}),
-    })),
-    special_days: values.special_days.map((special) => ({
-      slug: special.slug,
-      name: special.name,
-      after_month: special.after_month,
-      leap_only: special.leap_only,
-    })),
-    leap: values.leap_enabled
-      ? {
-          interval: values.leap_interval,
-          start_year: values.leap_start_year,
-        }
-      : null,
-    timeline_start_year: values.timeline_start_year,
-  };
-}
-
-function validationPath(location: (string | number)[], values: CalendarFormValues): string | null {
-  if (location[0] !== "body") return null;
-
-  const path = location[1] === "definition" ? location.slice(2) : location.slice(1);
-  if (path.length === 1 && ["name", "timeline_start_year"].includes(String(path[0]))) {
-    return String(path[0]);
-  }
-  if (path[0] === "weekdays") {
-    if (path.length === 1) return "weekdays";
-    if (path.length === 2 && typeof path[1] === "number" && path[1] >= 0 && path[1] < values.weekdays.length) {
-      return `weekdays.${path[1]}.value`;
-    }
-    return null;
-  }
-  if (path[0] === "months") {
-    if (path.length === 1) return "months";
-    if (
-      path.length === 3 &&
-      typeof path[1] === "number" &&
-      path[1] >= 0 &&
-      path[1] < values.months.length &&
-      ["name", "days", "leap_days"].includes(String(path[2]))
-    ) {
-      return `months.${path[1]}.${path[2]}`;
-    }
-    return null;
-  }
-  if (
-    path[0] === "special_days" &&
-    path.length === 3 &&
-    typeof path[1] === "number" &&
-    path[1] >= 0 &&
-    path[1] < values.special_days.length &&
-    ["slug", "name", "after_month", "leap_only"].includes(String(path[2]))
-  ) {
-    return `special_days.${path[1]}.${path[2]}`;
-  }
-  if (path[0] === "leap") {
-    if (path.length === 1) return "leap_enabled";
-    if (!values.leap_enabled || path.length !== 2) return null;
-    if (path[1] === "interval") return "leap_interval";
-    if (path[1] === "start_year") return "leap_start_year";
-  }
-  return null;
 }
 
 function validationDetails(error: unknown): ValidationDetail[] | null {
@@ -256,10 +82,28 @@ function CalendarEditorForm({
     [calendar]
   );
 
+  const pickerError = useRef<string | null>(null);
   const form = useForm<CalendarFormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: toFormValues(calendar?.definition ?? null),
+    resolver: async (values, context, options) => {
+      const result = await zodResolver(calendarFormSchema)(values, context, options);
+      return pickerError.current
+        ? { values: {}, errors: { ...result.errors, current_day: { type: "picker", message: pickerError.current } } }
+        : result;
+    },
+    defaultValues: toFormValues(calendar?.definition ?? null, calendar?.current_day ?? 0),
   });
+  const definitionValuesKey = JSON.stringify({ ...form.watch(), current_day: undefined });
+  const editedDefinition = useMemo(() => {
+    return editedCalendarDefinition(JSON.parse(definitionValuesKey));
+  }, [definitionValuesKey]);
+  const onPickerValidation = useCallback(
+    (message: string | null) => {
+      pickerError.current = message;
+      if (message) form.setError("current_day", { type: "picker", message });
+      else if (form.getFieldState("current_day").error?.type === "picker") form.clearErrors("current_day");
+    },
+    [form]
+  );
   const weekdays = useFieldArray({ control: form.control, name: "weekdays" });
   const months = useFieldArray({ control: form.control, name: "months" });
   const specialDays = useFieldArray({ control: form.control, name: "special_days" });
@@ -269,7 +113,7 @@ function CalendarEditorForm({
       form.clearErrors("root");
       await putCalendar({
         path: { slug: campaignSlug },
-        body: { definition: toDefinition(values), current_day: calendar?.current_day ?? 0 },
+        body: { definition: toDefinition(values), current_day: values.current_day },
         throwOnError: true,
       });
     },
@@ -700,6 +544,24 @@ function CalendarEditorForm({
               )}
             />
           </div>
+          <FormField
+            control={form.control}
+            name="current_day"
+            render={({ field }) => (
+              <FormItem>
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium">Current date</legend>
+                  <CurrentDatePicker
+                    definition={editedDefinition}
+                    currentDay={field.value}
+                    onChange={field.onChange}
+                    onValidation={onPickerValidation}
+                  />
+                  <FormMessage />
+                </fieldset>
+              </FormItem>
+            )}
+          />
         </section>
 
         {form.formState.errors.root?.server?.message && (
@@ -798,7 +660,8 @@ export function CalendarSettingsCard({ campaignSlug }: { campaignSlug: string })
               <DialogHeader>
                 <DialogTitle>{calendar ? "Edit calendar" : "Set up calendar"}</DialogTitle>
                 <DialogDescription>
-                  Configure the campaign&apos;s weekdays, months, special days, leap rule, and timeline start year.
+                  Configure the campaign&apos;s weekdays, months, special days, leap rule, timeline start year, and
+                  current date.
                 </DialogDescription>
               </DialogHeader>
               <CalendarEditorForm

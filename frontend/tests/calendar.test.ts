@@ -3,6 +3,118 @@ import test from "node:test";
 import type { CalendarDefinition } from "../src/api/generated/types.gen.ts";
 import type { MonthDate, ResolvedSegment, SpecialDate } from "../src/lib/calendar.ts";
 import * as calendar from "../src/lib/calendar.ts";
+import {
+  calendarFormSchema,
+  currentDatePickerState,
+  editedCalendarDefinition,
+  pickerInputToDay,
+  toDefinition,
+  toFormValues,
+  validationPath,
+} from "../src/lib/calendar-settings.ts";
+
+test("settings retain timeline position while definition edits relabel the current date", () => {
+  const values = toFormValues(gregorian(), 60);
+  assert.equal(values.current_day, 60);
+  assert.deepEqual(currentDatePickerState(toDefinition(values), values.current_day).input, {
+    year: "2024",
+    segment: "month:3",
+    day: "1",
+  });
+  values.months[0].days = 32;
+  assert.deepEqual(currentDatePickerState(toDefinition(values), values.current_day).input, {
+    year: "2024",
+    segment: "month:2",
+    day: "29",
+  });
+  values.timeline_start_year = 2025;
+  assert.deepEqual(currentDatePickerState(toDefinition(values), values.current_day).input, {
+    year: "2025",
+    segment: "month:3",
+    day: "1",
+  });
+  assert.equal(values.current_day, 60);
+});
+
+test("new settings start on day zero, including a special day before the first month", () => {
+  assert.equal(toFormValues(null).current_day, 0);
+  const state = currentDatePickerState(small(4), 0);
+  assert.deepEqual(state.input, { year: "4", segment: "special:leap", day: "1" });
+  assert.deepEqual(
+    state.options.map((option) => option.value),
+    ["special:leap", "special:start", "month:1", "special:middle", "month:2", "special:end"]
+  );
+  assert.equal(pickerInputToDay(small(4), state.input).day, 0);
+});
+
+test("special-day and leap-rule edits relabel the stored day without moving it", () => {
+  const values = toFormValues(harptos(), 213);
+  assert.deepEqual(currentDatePickerState(toDefinition(values), values.current_day).input, {
+    year: "1372",
+    segment: "special:shieldmeet",
+    day: "1",
+  });
+  values.leap_start_year = 1;
+  assert.deepEqual(currentDatePickerState(toDefinition(values), values.current_day).input, {
+    year: "1372",
+    segment: "month:8",
+    day: "1",
+  });
+  values.special_days = values.special_days.filter((special) => special.slug !== "midsummer");
+  assert.deepEqual(currentDatePickerState(toDefinition(values), values.current_day).input, {
+    year: "1372",
+    segment: "month:8",
+    day: "2",
+  });
+  assert.equal(values.current_day, 213);
+});
+
+test("picker rejects nonexistent labels without throwing and only offers active segments", () => {
+  const definition = harptos();
+  assert.ok(pickerInputToDay(definition, { year: "1373", segment: "special:shieldmeet", day: "1" }).error);
+  for (const day of ["", "31", "NaN", "1.5"])
+    assert.ok(pickerInputToDay(definition, { year: "1372", segment: "month:1", day }).error);
+  assert.ok(pickerInputToDay(definition, { year: "", segment: "month:1", day: "1" }).error);
+  assert.ok(pickerInputToDay(definition, { year: "1001373", segment: "month:1", day: "1" }).error);
+  assert.equal(pickerInputToDay(definition, { year: "1372", segment: "special:shieldmeet", day: "" }).day, 213);
+  assert.equal(
+    currentDatePickerState(definition, 366).options.some((option) => option.value === "special:shieldmeet"),
+    false
+  );
+});
+
+test("settings reject out-of-range current dates and disable invalid in-progress definitions", () => {
+  const values = toFormValues(gregorian(), 0);
+  const [minimumDay, maximumDay] = calendar.supportedDayRange(toDefinition(values));
+  for (const currentDay of [minimumDay, maximumDay])
+    assert.equal(calendarFormSchema.safeParse({ ...values, current_day: currentDay }).success, true);
+  for (const currentDay of [minimumDay - 1, maximumDay + 1]) {
+    const result = calendarFormSchema.safeParse({ ...values, current_day: currentDay });
+    assert.equal(result.success, false);
+    assert.ok(result.error?.issues.some((issue) => issue.path.join(".") === "current_day"));
+    assert.ok(currentDatePickerState(toDefinition(values), currentDay).error);
+  }
+  const shortenedCalendar = { ...values, current_day: maximumDay, months: [{ name: "Short month", days: 1 }] };
+  const shortenedResult = calendarFormSchema.safeParse(shortenedCalendar);
+  assert.equal(shortenedResult.success, false);
+  assert.ok(shortenedResult.error?.issues.some((issue) => issue.path.join(".") === "current_day"));
+  const recoveryState = currentDatePickerState(toDefinition(shortenedCalendar), maximumDay);
+  assert.ok(recoveryState.error);
+  assert.ok(recoveryState.input);
+  assert.equal(pickerInputToDay(toDefinition(shortenedCalendar), recoveryState.input).day, 0);
+  assert.equal(currentDatePickerState(null, 0).input, null);
+  for (const invalidValues of [
+    { ...values, months: [{ name: "", days: 30 }] },
+    { ...values, months: [{ name: "Month", days: Number.NaN }] },
+    { ...values, months: [] },
+    { ...values, leap_interval: 0 },
+    { ...values, special_days: [{ slug: "festival", name: "Festival", after_month: 100, leap_only: false }] },
+  ]) {
+    assert.equal(calendarFormSchema.safeParse(invalidValues).success, false);
+    assert.equal(editedCalendarDefinition(invalidValues), null);
+  }
+  assert.equal(validationPath(["body", "current_day"], values), "current_day");
+});
 
 function harptos(): CalendarDefinition {
   return {
