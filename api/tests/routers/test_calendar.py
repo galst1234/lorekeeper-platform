@@ -62,10 +62,12 @@ async def test_get_calendar_allowed_for_player(
     campaign = build_campaign()
     calendar = build_campaign_calendar(campaign_id=campaign.id, definition=_VALID_DEFINITION, current_day=-7)
     _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
-    mocker.patch("api.services.calendars.get_calendar", return_value=calendar)
+    mock_get = mocker.patch("api.services.calendars.get_calendar", return_value=calendar)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/calendar")
+
     assert response.status_code == 200
+    mock_get.assert_awaited_once_with(ANY, campaign.id)
 
 
 async def test_get_calendar_returns_404_when_absent(
@@ -74,10 +76,12 @@ async def test_get_calendar_returns_404_when_absent(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     _allow_member(inner_app, campaign)
-    mocker.patch("api.services.calendars.get_calendar", return_value=None)
+    mock_get = mocker.patch("api.services.calendars.get_calendar", return_value=None)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/calendar")
+
     assert response.status_code == 404
+    mock_get.assert_awaited_once_with(ANY, campaign.id)
 
 
 async def test_put_calendar_upserts_as_owner(
@@ -151,10 +155,14 @@ async def test_delete_calendar_returns_404_when_absent(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     _allow_owner(inner_app, campaign)
-    mocker.patch("api.services.calendars.get_calendar", return_value=None)
+    mock_get = mocker.patch("api.services.calendars.get_calendar", return_value=None)
+    mock_delete = mocker.patch("api.services.calendars.delete_calendar")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/calendar")
+
     assert response.status_code == 404
+    mock_get.assert_awaited_once_with(ANY, campaign.id)
+    mock_delete.assert_not_called()
 
 
 async def test_delete_calendar_forbidden_for_non_owner(
