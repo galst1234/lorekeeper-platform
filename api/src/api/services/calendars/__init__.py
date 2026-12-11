@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.models import CampaignCalendar
-from api.services.common.calendar_definition import CalendarDefinition
+from api.services.calendars.definition import CalendarDefinition
 
 
 async def get_calendar(db: AsyncSession, campaign_id: uuid.UUID) -> CampaignCalendar | None:

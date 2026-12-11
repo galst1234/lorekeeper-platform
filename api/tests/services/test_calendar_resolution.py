@@ -3,8 +3,8 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from api.services.common.calendar_definition import CalendarDefinition, CalendarMonth, LeapRule, SpecialDay
-from api.services.common.calendar_resolution import (
+from api.services.calendars.definition import CalendarDefinition, CalendarMonth, LeapRule, SpecialDay
+from api.services.calendars.resolution import (
     MonthDate,
     ResolvedMonth,
     ResolvedSpecialDay,

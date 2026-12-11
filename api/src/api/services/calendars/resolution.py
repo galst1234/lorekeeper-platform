@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from api.services.common.calendar_definition import (
+from api.services.calendars.definition import (
     SUPPORTED_YEAR_RADIUS,
     CalendarDefinition,
     CalendarMonth,

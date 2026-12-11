@@ -7,7 +7,7 @@ from pytest_mock import MockerFixture
 
 from api.models import Campaign, MemberRole
 from api.routers.campaigns.dependencies import require_campaign_member, require_campaign_owner
-from api.services.common.calendar_definition import CalendarDefinition
+from api.services.calendars.definition import CalendarDefinition
 from tests.helpers import build_campaign, build_campaign_calendar, build_member
 
 _VALID_DEFINITION = {

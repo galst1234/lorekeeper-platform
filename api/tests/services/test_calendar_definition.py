@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from api.services.common.calendar_definition import CalendarDefinition
+from api.services.calendars.definition import CalendarDefinition
 
 
 def _base() -> dict:

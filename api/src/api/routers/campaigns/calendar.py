@@ -11,8 +11,8 @@ from api.models import Campaign, CampaignCalendar, CampaignMember
 from api.routers._openapi import FORBIDDEN, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member, require_campaign_owner
 from api.services import calendars as calendar_service
-from api.services.common.calendar_definition import CALENDAR_DEFINITION_EXAMPLE, CalendarDefinition
-from api.services.common.calendar_resolution import supported_day_range
+from api.services.calendars.definition import CALENDAR_DEFINITION_EXAMPLE, CalendarDefinition
+from api.services.calendars.resolution import supported_day_range
 
 router = APIRouter(prefix="/calendar", tags=["Calendar"])
 

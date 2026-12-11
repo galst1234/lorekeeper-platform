@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.models import CampaignCalendar
 from api.services import calendars as calendar_service
-from api.services.common.calendar_definition import CalendarDefinition
+from api.services.calendars.definition import CalendarDefinition
 from tests.helpers import make_campaign, make_user
 
 
