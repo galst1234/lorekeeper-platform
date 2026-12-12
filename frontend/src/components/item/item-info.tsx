@@ -4,9 +4,9 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { ItemResponse } from "@/api/generated";
 import { deleteItemMutation, listItemsQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import { RestrictedBadge } from "@/components/audience/restricted-badge";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { TagRow } from "@/components/tags/tag-row";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -34,9 +34,11 @@ export function ItemInfo({ item, campaignSlug }: ItemInfoProps) {
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-3xl font-bold">{item.name}</h1>
           {item.restricted && (
-            <Badge variant="outline" className="translate-y-1">
-              Restricted
-            </Badge>
+            <RestrictedBadge
+              campaignSlug={campaignSlug}
+              audienceUserIds={item.audience_user_ids}
+              className="translate-y-1"
+            />
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
