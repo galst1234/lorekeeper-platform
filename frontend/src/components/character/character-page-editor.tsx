@@ -8,11 +8,13 @@ import { z } from "zod";
 import type { CharacterResponse } from "@/api/generated";
 import { createCharacter, deleteCharacterImage, patchCharacter, uploadCharacterImage } from "@/api/generated";
 import {
-  getCampaignOptions,
   getCharacterQueryKey,
   listCampaignTagsOptions,
   listCharactersQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
+import { AudienceField } from "@/components/audience/audience-field";
+import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit";
+import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
 import { EntityImageField } from "@/components/image/entity-image-field";
 import { PageContainer } from "@/components/layout/page-container";
 import { MarkdownEditor } from "@/components/markdown/markdown-editor";
@@ -46,14 +48,23 @@ const editorSchema = z.object({
     .refine((value) => value !== "new", '"new" is a reserved slug'),
   character_type: z.enum(["pc", "npc"]),
   description: z.string(),
-  access: z.enum(["everyone", "gm_only"]),
+  restricted: z.boolean(),
+  audienceUserIds: z.array(z.string()),
   tags: z.array(z.string()),
 });
 
 type EditorFormValues = z.infer<typeof editorSchema>;
 
 function createDefaultValues(): EditorFormValues {
-  return { name: "", slug: "", character_type: "npc", description: "", access: "everyone", tags: [] };
+  return {
+    name: "",
+    slug: "",
+    character_type: "npc",
+    description: "",
+    restricted: false,
+    audienceUserIds: [],
+    tags: [],
+  };
 }
 
 function editDefaultValues(character: CharacterResponse): EditorFormValues {
@@ -62,7 +73,8 @@ function editDefaultValues(character: CharacterResponse): EditorFormValues {
     slug: character.slug,
     character_type: character.character_type,
     description: character.description ?? "",
-    access: character.restricted ? "gm_only" : "everyone",
+    restricted: character.restricted,
+    audienceUserIds: character.audience_user_ids,
     tags: character.tags,
   };
 }
@@ -75,9 +87,8 @@ export function CharacterPageEditor(props: CharacterPageEditorProps) {
   const [slugEdited, setSlugEdited] = useState(false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   const [imageRemoved, setImageRemoved] = useState(false);
-  const { data: campaign } = useSuspenseQuery(getCampaignOptions({ path: { slug: campaignSlug } }));
+  const { requiredUserId } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
-  const isGm = campaign.role === "gm";
 
   const defaultValues = useMemo(() => (character ? editDefaultValues(character) : createDefaultValues()), [character]);
 
@@ -104,7 +115,8 @@ export function CharacterPageEditor(props: CharacterPageEditorProps) {
                 name: values.name.trim(),
                 character_type: values.character_type,
                 description: values.description.trim() || null,
-                restricted: values.access === "gm_only",
+                restricted: values.restricted,
+                audience_user_ids: audienceUserIdsForSubmit(values, requiredUserId),
                 tags: values.tags,
               },
               throwOnError: true,
@@ -118,7 +130,8 @@ export function CharacterPageEditor(props: CharacterPageEditorProps) {
                 slug: values.slug.trim(),
                 character_type: values.character_type,
                 description: values.description.trim() || undefined,
-                restricted: values.access === "gm_only",
+                restricted: values.restricted,
+                audience_user_ids: audienceUserIdsForSubmit(values, requiredUserId),
                 tags: values.tags,
               },
               throwOnError: true,
@@ -268,29 +281,7 @@ export function CharacterPageEditor(props: CharacterPageEditorProps) {
                     </FormItem>
                   )}
                 />
-                {isGm && (
-                  <FormField
-                    control={form.control}
-                    name="access"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Access</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="everyone">Everyone</SelectItem>
-                            <SelectItem value="gm_only">GM Only</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
+                <AudienceField campaignSlug={campaignSlug} />
               </div>
 
               <FormField
