@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.config import settings
 from api.database import get_db
-from api.models import CampaignMember, Item, MemberRole
-from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_IMAGE, NOT_FOUND, UNAUTHENTICATED
+from api.models import CampaignMember, Item
+from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_AUDIENCE, INVALID_IMAGE, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.routers.common.campaign_entity import (
     CampaignEntityCreateModel,
@@ -15,6 +15,8 @@ from api.routers.common.campaign_entity import (
     CampaignEntityResponse,
 )
 from api.services import items as item_service
+from api.services.common import audience as audience_service
+from api.services.common.audience import AudienceValidationError
 from api.services.items import ItemSlugConflictError
 from api.storage import ALLOWED_IMAGE_CONTENT_TYPES, ImageStorage, get_image_storage
 
@@ -33,6 +35,7 @@ class ItemResponse(CampaignEntityResponse):
                 "description": "A radiant longsword that glows in the presence of undead.",
                 "restricted": False,
                 "tags": ["magic", "relic", "weapon"],
+                "audience_user_ids": [],
                 "image_url": "/media/6b1f0c2d-2c8f-4d3a-8a1e-1a2b3c4d5e6f.png",
                 "created_at": "2024-01-15T10:00:00Z",
                 "updated_at": "2024-01-15T10:00:00Z",
@@ -53,6 +56,7 @@ class CreateItemRequest(CampaignEntityCreateModel):
                 "name": "Sunblade",
                 "description": "A radiant longsword that glows in the presence of undead.",
                 "tags": ["magic", "relic"],
+                "audience_user_ids": [],
             }
         }
     )
@@ -68,6 +72,7 @@ class PatchItemRequest(CampaignEntityPatchModel):
                 "name": "Sunblade, Reforged",
                 "description": "Updated description.",
                 "tags": ["magic", "relic"],
+                "audience_user_ids": [],
             }
         }
     )
@@ -83,6 +88,7 @@ def _to_response(item: Item, image_storage: ImageStorage) -> ItemResponse:
         name=item.name,
         description=item.description,
         restricted=item.restricted,
+        audience_user_ids=item.audience_user_ids,
         tags=item.tags,
         image_url=image_storage.url_for(item.image_key) if item.image_key else None,
         created_at=item.created_at,
@@ -100,16 +106,17 @@ async def list_items(
     return [_to_response(item, image_storage) for item in items]
 
 
-@router.post("", status_code=201, responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT)
+@router.post("", status_code=201, responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT | INVALID_AUDIENCE)
 async def create_item(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     body: CreateItemRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> ItemResponse:
-    if body.restricted and member.role != MemberRole.GM:
-        raise HTTPException(status_code=403, detail="Only the GM can create a restricted item")
     try:
+        audience_user_ids = await audience_service.prepare_create_audience(
+            db, member, restricted=body.restricted, audience_user_ids=body.audience_user_ids
+        )
         item = await item_service.create_item(
             db,
             campaign_id=member.campaign_id,
@@ -117,8 +124,11 @@ async def create_item(
             name=body.name,
             description=body.description,
             restricted=body.restricted,
+            audience_user_ids=audience_user_ids,
             tags=body.tags,
         )
+    except AudienceValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     except ItemSlugConflictError:
         raise HTTPException(status_code=409, detail="An item with that slug already exists in this campaign") from None
     return _to_response(item, image_storage)
@@ -137,7 +147,7 @@ async def get_item(
     return _to_response(item, image_storage)
 
 
-@router.patch("/{item_slug}", responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND)
+@router.patch("/{item_slug}", responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | INVALID_AUDIENCE)
 async def patch_item(
     item_slug: str,
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
@@ -145,14 +155,29 @@ async def patch_item(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> ItemResponse:
-    if body.restricted is not MISSING and body.restricted and member.role != MemberRole.GM:
-        raise HTTPException(status_code=403, detail="Only the GM can mark an item as restricted")
     item = await item_service.get_item_by_slug(db, member.campaign_id, item_slug, member, for_update=True)
     if item is None:
         raise HTTPException(status_code=404, detail="Item not found")
-    updated = await item_service.update_item(
-        db, item, name=body.name, description=body.description, restricted=body.restricted, tags=body.tags
-    )
+    try:
+        audience_user_ids = await audience_service.prepare_patch_audience(
+            db,
+            member,
+            restricted=body.restricted,
+            audience_user_ids=body.audience_user_ids,
+            current_restricted=item.restricted,
+            current_audience_user_ids=item.audience_user_ids,
+        )
+        updated = await item_service.update_item(
+            db,
+            item,
+            name=body.name,
+            description=body.description,
+            restricted=body.restricted,
+            audience_user_ids=audience_user_ids,
+            tags=body.tags,
+        )
+    except AudienceValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     return _to_response(updated, image_storage)
 
 

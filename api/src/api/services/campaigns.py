@@ -184,6 +184,10 @@ async def list_members(db: AsyncSession, campaign_id: uuid.UUID) -> list[Campaig
     )
 
 
+async def list_member_user_ids(db: AsyncSession, campaign_id: uuid.UUID) -> set[uuid.UUID]:
+    return set(await db.scalars(select(CampaignMember.user_id).where(CampaignMember.campaign_id == campaign_id)))
+
+
 async def list_members_with_users(db: AsyncSession, campaign_id: uuid.UUID) -> list[tuple[CampaignMember, User]]:
     rows = await db.execute(
         select(CampaignMember, User)

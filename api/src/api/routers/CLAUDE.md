@@ -66,8 +66,8 @@ class ThingResponse(BaseModel):
 
 ## Campaign lore schemas
 
-Request/response models for campaign lore entities subclass the shared bases in `routers/common/campaign_entity.py` (`CampaignEntityResponse`, `CampaignEntityCreateModel`, `CampaignEntityPatchModel`), which own slug validation, tag normalization, and `restricted`. Don't redeclare those fields.
+Request/response models for campaign lore entities subclass the shared bases in `routers/common/campaign_entity.py` (`CampaignEntityResponse`, `CampaignEntityCreateModel`, `CampaignEntityPatchModel`), which own slug validation, tag normalization, `restricted`, and `audience_user_ids`. Don't redeclare those fields.
 
 ## Visibility filtering
 
-List and get routes for campaign-scoped entities (characters, items, chronicle entries, locations, and similar future resources) must filter through `apply_visibility_filter` (`api/src/api/services/common/visibility.py`) in their service-layer implementation, so restricted entities never reach non-GM members.
+List and get routes for campaign-scoped entities (characters, items, chronicle entries, locations, and similar future resources) must filter through `apply_visibility_filter` (`api/src/api/services/common/visibility.py`) in their service-layer implementation, so GMs see all entities and other members see unrestricted entities or restricted entities whose audience includes them. Any member may restrict an entity. Create and patch routes use `services/common/audience.py` to validate provided audience IDs against current campaign membership and retain non-GM requester access; unrestricted entities retain their audience for later restriction.

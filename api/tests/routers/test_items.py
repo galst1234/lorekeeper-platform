@@ -1,3 +1,4 @@
+import uuid
 from unittest.mock import ANY
 
 import pytest
@@ -8,9 +9,16 @@ from pytest_mock import MockerFixture
 
 from api.models import Campaign, CampaignMember, MemberRole
 from api.routers.campaigns.dependencies import require_campaign_member
+from api.services.common.audience import AudienceValidationError
 from api.services.items import ItemSlugConflictError
 from api.storage import ImageStorage, get_image_storage
 from tests.helpers import build_campaign, build_item, build_member
+
+
+@pytest.fixture(autouse=True)
+def mock_audience_services(mocker: MockerFixture) -> None:
+    mocker.patch("api.services.common.audience.prepare_create_audience", return_value=[])
+    mocker.patch("api.services.common.audience.prepare_patch_audience", return_value=[])
 
 
 def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> CampaignMember:
@@ -103,7 +111,14 @@ async def test_create_item_returns_201(
     assert data["name"] == "Sword"
     assert data["description"] is None
     mock_create.assert_awaited_once_with(
-        ANY, campaign_id=campaign.id, slug="sword", name="Sword", description=None, restricted=False, tags=[]
+        ANY,
+        campaign_id=campaign.id,
+        slug="sword",
+        name="Sword",
+        description=None,
+        restricted=False,
+        audience_user_ids=[],
+        tags=[],
     )
 
 
@@ -195,7 +210,14 @@ async def test_create_item_slug_conflict_returns_409(
 
     assert response.status_code == 409
     mock_create.assert_awaited_once_with(
-        ANY, campaign_id=campaign.id, slug="sword", name="Another Sword", description=None, restricted=False, tags=[]
+        ANY,
+        campaign_id=campaign.id,
+        slug="sword",
+        name="Another Sword",
+        description=None,
+        restricted=False,
+        audience_user_ids=[],
+        tags=[],
     )
 
 
@@ -216,7 +238,14 @@ async def test_create_item_player_member_can_create(
 
     assert response.status_code == 201
     mock_create.assert_awaited_once_with(
-        ANY, campaign_id=campaign.id, slug="sword", name="Sword", description=None, restricted=False, tags=[]
+        ANY,
+        campaign_id=campaign.id,
+        slug="sword",
+        name="Sword",
+        description=None,
+        restricted=False,
+        audience_user_ids=[],
+        tags=[],
     )
 
 
@@ -235,7 +264,14 @@ async def test_create_item_restricted_defaults_false(
     assert response.status_code == 201
     assert response.json()["restricted"] is False
     mock_create.assert_awaited_once_with(
-        ANY, campaign_id=campaign.id, slug="sword", name="Sword", description=None, restricted=False, tags=[]
+        ANY,
+        campaign_id=campaign.id,
+        slug="sword",
+        name="Sword",
+        description=None,
+        restricted=False,
+        audience_user_ids=[],
+        tags=[],
     )
 
 
@@ -257,26 +293,15 @@ async def test_create_item_gm_can_set_restricted_true(
     assert response.status_code == 201
     assert response.json()["restricted"] is True
     mock_create.assert_awaited_once_with(
-        ANY, campaign_id=campaign.id, slug="sword", name="Sword", description=None, restricted=True, tags=[]
+        ANY,
+        campaign_id=campaign.id,
+        slug="sword",
+        name="Sword",
+        description=None,
+        restricted=True,
+        audience_user_ids=[],
+        tags=[],
     )
-
-
-async def test_create_item_player_cannot_set_restricted_true(
-    campaigns_client: tuple[AsyncClient, FastAPI],
-    mocker: MockerFixture,
-) -> None:
-    ac, inner_app = campaigns_client
-    campaign = build_campaign()
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
-    mock_create = mocker.patch("api.services.items.create_item")
-
-    response = await ac.post(
-        f"/api/v1/campaigns/{campaign.slug}/items",
-        json={"slug": "sword", "name": "Sword", "restricted": True},
-    )
-
-    assert response.status_code == 403
-    mock_create.assert_not_called()
 
 
 # --- Get ---
@@ -366,7 +391,9 @@ async def test_patch_item_returns_200(
     assert response.status_code == 200
     assert response.json()["name"] == "New"
     mock_get.assert_awaited_once_with(ANY, campaign.id, "old-item", member, for_update=True)
-    mock_update.assert_awaited_once_with(ANY, item, name="New", description=MISSING, restricted=MISSING, tags=MISSING)
+    mock_update.assert_awaited_once_with(
+        ANY, item, name="New", description=MISSING, restricted=MISSING, audience_user_ids=[], tags=MISSING
+    )
 
 
 async def test_patch_item_returns_403_for_non_member(
@@ -403,23 +430,6 @@ async def test_patch_item_returns_404_not_found(
     mock_update.assert_not_called()
 
 
-async def test_patch_item_player_cannot_set_restricted_true(
-    campaigns_client: tuple[AsyncClient, FastAPI],
-    mocker: MockerFixture,
-) -> None:
-    ac, inner_app = campaigns_client
-    campaign = build_campaign()
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
-    mock_get = mocker.patch("api.services.items.get_item_by_slug")
-    mock_update = mocker.patch("api.services.items.update_item")
-
-    response = await ac.patch(f"/api/v1/campaigns/{campaign.slug}/items/sword", json={"restricted": True})
-
-    assert response.status_code == 403
-    mock_get.assert_not_called()
-    mock_update.assert_not_called()
-
-
 async def test_patch_item_gm_can_set_restricted_true(
     campaigns_client: tuple[AsyncClient, FastAPI],
     mocker: MockerFixture,
@@ -437,7 +447,9 @@ async def test_patch_item_gm_can_set_restricted_true(
     assert response.status_code == 200
     assert response.json()["restricted"] is True
     mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", member, for_update=True)
-    mock_update.assert_awaited_once_with(ANY, item, name=MISSING, description=MISSING, restricted=True, tags=MISSING)
+    mock_update.assert_awaited_once_with(
+        ANY, item, name=MISSING, description=MISSING, restricted=True, audience_user_ids=[], tags=MISSING
+    )
 
 
 async def test_patch_item_player_can_update_non_restricted_fields(
@@ -458,7 +470,7 @@ async def test_patch_item_player_can_update_non_restricted_fields(
     assert response.json()["name"] == "Sword Renamed"
     mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", member, for_update=True)
     mock_update.assert_awaited_once_with(
-        ANY, item, name="Sword Renamed", description=MISSING, restricted=MISSING, tags=MISSING
+        ANY, item, name="Sword Renamed", description=MISSING, restricted=MISSING, audience_user_ids=[], tags=MISSING
     )
 
 
@@ -759,3 +771,89 @@ async def test_delete_item_also_removes_image_file(
 
     assert response.status_code == 204
     mock_delete.assert_awaited_once_with(ANY, item, image_storage)
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+async def test_audience_preparation_is_delegated_for_restricted_player(
+    campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture, method: str
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    stored_audience = [uuid.uuid4()]
+    entity = build_item(campaign_id=campaign.id, slug="test-entry", audience_user_ids=stored_audience)
+    mocker.patch("api.services.items.get_item_by_slug", return_value=entity)
+    mock_create = mocker.patch("api.services.items.create_item", return_value=entity)
+    mock_update = mocker.patch("api.services.items.update_item", return_value=entity)
+    supplied_audience = [uuid.uuid4()]
+    prepared_audience = [*supplied_audience, member.user_id]
+    preparation = mocker.patch(
+        f"api.services.common.audience.prepare_{'create' if method == 'post' else 'patch'}_audience",
+        return_value=prepared_audience,
+    )
+    payload = {"slug": "test-entry", "name": "Test Entry", "restricted": True}
+    payload["audience_user_ids"] = [str(user_id) for user_id in supplied_audience]
+    path = f"/api/v1/campaigns/{campaign.slug}/items"
+    if method == "patch":
+        path += "/test-entry"
+
+    response = await client.request(method, path, json=payload)
+
+    assert response.status_code == (201 if method == "post" else 200)
+    if method == "post":
+        preparation.assert_awaited_once_with(ANY, member, restricted=True, audience_user_ids=supplied_audience)
+        assert mock_create.await_args.kwargs["audience_user_ids"] == prepared_audience
+        mock_update.assert_not_called()
+    else:
+        preparation.assert_awaited_once_with(
+            ANY,
+            member,
+            restricted=True,
+            audience_user_ids=supplied_audience,
+            current_restricted=False,
+            current_audience_user_ids=stored_audience,
+        )
+        assert mock_update.await_args.kwargs["audience_user_ids"] == prepared_audience
+        mock_create.assert_not_called()
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+async def test_audience_validation_error_maps_to_422(
+    campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture, method: str
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    _allow_member(inner_app, campaign)
+    entity = build_item(campaign_id=campaign.id, slug="test-entry")
+    mocker.patch("api.services.items.get_item_by_slug", return_value=entity)
+    mock_create = mocker.patch("api.services.items.create_item")
+    mock_update = mocker.patch("api.services.items.update_item")
+    preparation = mocker.patch(
+        f"api.services.common.audience.prepare_{'create' if method == 'post' else 'patch'}_audience",
+        side_effect=AudienceValidationError("Invalid audience"),
+    )
+    path = f"/api/v1/campaigns/{campaign.slug}/items"
+    if method == "patch":
+        path += "/test-entry"
+
+    response = await client.request(method, path, json={"slug": "test-entry", "name": "Test Entry", "restricted": True})
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Invalid audience"
+    preparation.assert_awaited_once()
+    mock_create.assert_not_called()
+    mock_update.assert_not_called()
+
+
+async def test_response_includes_audience(campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    member = _allow_member(inner_app, campaign)
+    entity = build_item(campaign_id=campaign.id, slug="test-entry", audience_user_ids=[member.user_id])
+    mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=entity)
+
+    response = await client.get(f"/api/v1/campaigns/{campaign.slug}/items/test-entry")
+
+    assert response.status_code == 200
+    assert response.json()["audience_user_ids"] == [str(member.user_id)]
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "test-entry", member)
