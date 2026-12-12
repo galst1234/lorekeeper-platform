@@ -3,6 +3,11 @@
 *.iml
 .vscode/
 
+# Claude Code local state (.claude/skills is tracked)
+.claude/worktrees/
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+
 # OS
 .DS_Store
 Thumbs.db

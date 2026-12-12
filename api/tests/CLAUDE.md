@@ -11,7 +11,9 @@ Mock every collaborator the route doesn't own:
 - **Storage** (`ImageStorage`) — override the `get_image_storage` FastAPI dependency with `mocker.create_autospec(ImageStorage, instance=True)` instead of a real `LocalDiskStorage`.
 - **Permission dependencies** (`require_campaign_member`, `require_campaign_owner`) — override them directly via `app.dependency_overrides` to return a fake `CampaignMember` (for `require_campaign_member`) or `Campaign` (for `require_campaign_owner`), or raise `HTTPException(403)` (denied). Overriding a dependency short-circuits its entire sub-dependency tree (`get_campaign_or_404`, `get_current_user`, `get_db`), so a router test exercising a member/owner-gated route needs no real database or auth session at all.
 
-Build fake ORM instances in memory with the `build_*` helpers in `tests/helpers.py` (`build_campaign`, `build_character`, `build_item`) — never persisted, never queried back. Use these instead of the `make_*` factories (which write real rows) in router tests.
+Build fake ORM instances in memory with the `build_*` helpers in `tests/helpers.py` (one per model, e.g. `build_campaign`, `build_character`) — never persisted, never queried back. Use these instead of the `make_*` factories (which write real rows) in router tests.
+
+Small route-test helpers like `_allow_member` and the `image_client` fixture are defined per test file, not shared — copy them from a sibling test file.
 
 Assert on both ends: the HTTP response, and that the mocked collaborator was called with the arguments the route should have passed it (`mock.assert_awaited_once_with(...)`) — or, for permission-denial tests, that it was *never* called (`mock.assert_not_called()`), proving the route short-circuits before touching downstream collaborators.
 

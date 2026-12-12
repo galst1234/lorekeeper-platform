@@ -2,6 +2,8 @@
 
 Each API resource lives in its own file named after the resource. Top-level resources that have sub-resources become a package instead of a single file.
 
+Any route or schema change must end with a regenerated `api/openapi.json` and frontend client — use the `api-contract-change` skill.
+
 ## Router packages
 
 ```
@@ -61,6 +63,10 @@ class ThingResponse(BaseModel):
     id: str
     name: str
 ```
+
+## Campaign lore schemas
+
+Request/response models for campaign lore entities subclass the shared bases in `routers/common/campaign_entity.py` (`CampaignEntityResponse`, `CampaignEntityCreateModel`, `CampaignEntityPatchModel`), which own slug validation, tag normalization, and `restricted`. Don't redeclare those fields.
 
 ## Visibility filtering
 
