@@ -43,9 +43,11 @@ async def prepare_patch_audience(
     current_restricted: bool,
     current_audience_user_ids: list[uuid.UUID],
 ) -> list[uuid.UUID]:
-    """Validate only supplied IDs and prevent explicit restricted self-exclusion."""
+    """Validate newly added IDs, retain stored nonmembers, and prevent restricted self-exclusion."""
     if audience_user_ids is not MISSING:
-        await _validate_members(db, member, audience_user_ids)
+        current_audience = set(current_audience_user_ids)
+        added_user_ids = [user_id for user_id in audience_user_ids if user_id not in current_audience]
+        await _validate_members(db, member, added_user_ids)
     audience = list(current_audience_user_ids if audience_user_ids is MISSING else audience_user_ids)
     resulting_restricted = current_restricted if restricted is MISSING else restricted
     if resulting_restricted and member.role != MemberRole.GM and member.user_id not in audience:

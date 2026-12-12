@@ -108,14 +108,27 @@ async def test_patch_gm_can_exclude_self(db: AsyncSession, player: CampaignMembe
     )
 
 
-async def test_patch_rejects_resent_nonmember(db: AsyncSession, player: CampaignMember) -> None:
+async def test_patch_accepts_and_keeps_resent_stored_nonmember(db: AsyncSession, player: CampaignMember) -> None:
     former_member_id = uuid.uuid4()
+    assert await prepare_patch_audience(
+        db,
+        player,
+        restricted=MISSING,
+        audience_user_ids=[former_member_id, player.user_id],
+        current_restricted=True,
+        current_audience_user_ids=[former_member_id, player.user_id],
+    ) == [former_member_id, player.user_id]
+
+
+async def test_patch_rejects_new_nonmember(db: AsyncSession, player: CampaignMember) -> None:
+    former_member_id = uuid.uuid4()
+    new_nonmember_id = uuid.uuid4()
     with pytest.raises(AudienceValidationError, match="current campaign members"):
         await prepare_patch_audience(
             db,
             player,
             restricted=False,
-            audience_user_ids=[former_member_id],
+            audience_user_ids=[former_member_id, new_nonmember_id],
             current_restricted=True,
             current_audience_user_ids=[former_member_id],
         )
