@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.models import Location, MemberRole
+from api.models import CampaignMember, Location
 from api.services.common.visibility import apply_visibility_filter
 from api.storage import ImageStorage
 
@@ -28,9 +28,9 @@ def _is_slug_conflict(exc: BaseException) -> bool:
     )
 
 
-async def list_locations(db: AsyncSession, campaign_id: uuid.UUID, requester_role: MemberRole) -> list[Location]:
+async def list_locations(db: AsyncSession, campaign_id: uuid.UUID, requester: CampaignMember) -> list[Location]:
     query = select(Location).where(Location.campaign_id == campaign_id).order_by(Location.name.asc())
-    query = apply_visibility_filter(query, Location, requester_role)
+    query = apply_visibility_filter(query, Location, requester)
     return list(await db.scalars(query))
 
 
@@ -42,6 +42,7 @@ async def create_location(
     description: str | None,
     restricted: bool = False,
     tags: list[str] | None = None,
+    audience_user_ids: list[uuid.UUID] | None = None,
 ) -> Location:
     location = Location(
         campaign_id=campaign_id,
@@ -49,6 +50,7 @@ async def create_location(
         name=name,
         description=description,
         restricted=restricted,
+        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
         tags=tags if tags is not None else [],
     )
     try:
@@ -68,7 +70,7 @@ async def get_location_by_slug(
     db: AsyncSession,
     campaign_id: uuid.UUID,
     location_slug: str,
-    requester_role: MemberRole,
+    requester: CampaignMember,
     *,
     for_update: bool = False,
 ) -> Location | None:
@@ -76,7 +78,7 @@ async def get_location_by_slug(
         Location.campaign_id == campaign_id,
         Location.slug == location_slug,
     )
-    query = apply_visibility_filter(query, Location, requester_role)
+    query = apply_visibility_filter(query, Location, requester)
     if for_update:
         query = query.with_for_update()
     return await db.scalar(query)
@@ -89,6 +91,7 @@ async def update_location(
     name: str | MISSING = MISSING,
     description: str | MISSING | None = MISSING,
     restricted: bool | MISSING = MISSING,
+    audience_user_ids: list[uuid.UUID] | MISSING = MISSING,
     tags: list[str] | MISSING = MISSING,
 ) -> Location:
     if name is not MISSING:
@@ -97,6 +100,8 @@ async def update_location(
         location.description = description
     if restricted is not MISSING:
         location.restricted = restricted
+    if audience_user_ids is not MISSING:
+        location.audience_user_ids = audience_user_ids
     if tags is not MISSING:
         location.tags = tags
     await db.commit()

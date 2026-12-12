@@ -170,7 +170,7 @@ async def list_chronicle_entries(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> list[ChronicleEntryResponse]:
-    entries = await chronicle_service.list_entries(db, member.campaign_id, member.role)
+    entries = await chronicle_service.list_entries(db, member.campaign_id, member)
     return [_to_response(entry) for entry in entries]
 
 
@@ -216,7 +216,7 @@ async def get_chronicle_entry(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ChronicleEntryDetailResponse:
-    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member.role)
+    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member)
     if entry is None:
         raise HTTPException(status_code=404, detail="Chronicle entry not found")
     return _to_detail_response(entry)
@@ -234,7 +234,7 @@ async def patch_chronicle_entry(
 ) -> ChronicleEntryResponse:
     if body.restricted is not MISSING and body.restricted and member.role != MemberRole.GM:
         raise HTTPException(status_code=403, detail="Only the GM can mark a chronicle entry as restricted")
-    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member.role, for_update=True)
+    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member, for_update=True)
     if entry is None:
         raise HTTPException(status_code=404, detail="Chronicle entry not found")
     try:
@@ -260,7 +260,7 @@ async def delete_chronicle_entry(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
-    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member.role, for_update=True)
+    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member, for_update=True)
     if entry is None:
         raise HTTPException(status_code=404, detail="Chronicle entry not found")
     await chronicle_service.delete_entry(db, entry)

@@ -6,7 +6,7 @@ from api.models import MemberRole
 from api.services import items as item_service
 from api.services.items import ItemSlugConflictError
 from api.storage import LocalDiskStorage
-from tests.helpers import make_campaign, make_item, make_user
+from tests.helpers import build_member, make_campaign, make_item, make_user
 
 # --- list_items ---
 
@@ -14,7 +14,7 @@ from tests.helpers import make_campaign, make_item, make_user
 async def test_list_items_empty(db: AsyncSession) -> None:
     user = await make_user(db, supertokens_user_id="svc-itm-list-empty", email="svc-itm-list-empty@test.com")
     campaign = await make_campaign(db, owner_id=user.id, slug_id="itml0001")
-    result = await item_service.list_items(db, campaign.id, MemberRole.GM)
+    result = await item_service.list_items(db, campaign.id, build_member(role=MemberRole.GM))
     assert result == []
 
 
@@ -23,7 +23,7 @@ async def test_list_items_returns_all(db: AsyncSession) -> None:
     campaign = await make_campaign(db, owner_id=user.id, slug_id="itml0002")
     sword = await make_item(db, campaign_id=campaign.id, slug="sword", name="Sword")
     shield = await make_item(db, campaign_id=campaign.id, slug="shield", name="Shield")
-    result = await item_service.list_items(db, campaign.id, MemberRole.GM)
+    result = await item_service.list_items(db, campaign.id, build_member(role=MemberRole.GM))
     ids = [item.id for item in result]
     assert sword.id in ids
     assert shield.id in ids
@@ -34,7 +34,7 @@ async def test_list_items_ordered_by_name(db: AsyncSession) -> None:
     campaign = await make_campaign(db, owner_id=user.id, slug_id="itml0003")
     zebra_axe = await make_item(db, campaign_id=campaign.id, slug="zebra-axe", name="Zebra Axe")
     apple_bow = await make_item(db, campaign_id=campaign.id, slug="apple-bow", name="Apple Bow")
-    result = await item_service.list_items(db, campaign.id, MemberRole.GM)
+    result = await item_service.list_items(db, campaign.id, build_member(role=MemberRole.GM))
     assert result[0].id == apple_bow.id
     assert result[1].id == zebra_axe.id
 
@@ -44,7 +44,7 @@ async def test_list_items_excludes_other_campaign(db: AsyncSession) -> None:
     campaign_a = await make_campaign(db, owner_id=user.id, slug_id="itmla001")
     campaign_b = await make_campaign(db, owner_id=user.id, slug_id="itmlb001")
     await make_item(db, campaign_id=campaign_b.id, name="Other")
-    result = await item_service.list_items(db, campaign_a.id, MemberRole.GM)
+    result = await item_service.list_items(db, campaign_a.id, build_member(role=MemberRole.GM))
     assert result == []
 
 
@@ -132,7 +132,7 @@ async def test_get_item_by_slug_found(db: AsyncSession) -> None:
     user = await make_user(db, supertokens_user_id="svc-itm-gbs-ok", email="svc-itm-gbs-ok@test.com")
     campaign = await make_campaign(db, owner_id=user.id, slug_id="itms0001")
     await make_item(db, campaign_id=campaign.id, slug="lantern")
-    result = await item_service.get_item_by_slug(db, campaign.id, "lantern", MemberRole.GM)
+    result = await item_service.get_item_by_slug(db, campaign.id, "lantern", build_member(role=MemberRole.GM))
     assert result is not None
     assert result.slug == "lantern"
 
@@ -140,7 +140,7 @@ async def test_get_item_by_slug_found(db: AsyncSession) -> None:
 async def test_get_item_by_slug_not_found(db: AsyncSession) -> None:
     user = await make_user(db, supertokens_user_id="svc-itm-gbs-404", email="svc-itm-gbs-404@test.com")
     campaign = await make_campaign(db, owner_id=user.id, slug_id="itms0002")
-    result = await item_service.get_item_by_slug(db, campaign.id, "nonexistent", MemberRole.GM)
+    result = await item_service.get_item_by_slug(db, campaign.id, "nonexistent", build_member(role=MemberRole.GM))
     assert result is None
 
 
@@ -149,11 +149,121 @@ async def test_get_item_by_slug_wrong_campaign_returns_none(db: AsyncSession) ->
     campaign_a = await make_campaign(db, owner_id=user.id, slug_id="itmsa001")
     campaign_b = await make_campaign(db, owner_id=user.id, slug_id="itmsb001")
     await make_item(db, campaign_id=campaign_b.id, slug="lantern")
-    result = await item_service.get_item_by_slug(db, campaign_a.id, "lantern", MemberRole.GM)
+    result = await item_service.get_item_by_slug(db, campaign_a.id, "lantern", build_member(role=MemberRole.GM))
     assert result is None
 
 
 # --- visibility ---
+
+
+async def test_list_items_includes_restricted_for_audience_member(db: AsyncSession) -> None:
+    owner = await make_user(db, supertokens_user_id="audience-owner", email="audience-owner@test.com")
+    player = await make_user(db, supertokens_user_id="audience-player", email="audience-player@test.com")
+    campaign = await make_campaign(db, owner_id=owner.id)
+    member = build_member(campaign_id=campaign.id, user_id=player.id, role=MemberRole.PLAYER)
+    item = await make_item(
+        db,
+        campaign_id=campaign.id,
+        slug="shared",
+        restricted=True,
+        audience_user_ids=[player.id],
+    )
+
+    result = await item_service.list_items(db, campaign.id, member)
+
+    assert result == [item]
+
+
+async def test_get_item_includes_restricted_for_audience_member(db: AsyncSession) -> None:
+    owner = await make_user(db, supertokens_user_id="audience-owner", email="audience-owner@test.com")
+    player = await make_user(db, supertokens_user_id="audience-player", email="audience-player@test.com")
+    campaign = await make_campaign(db, owner_id=owner.id)
+    member = build_member(campaign_id=campaign.id, user_id=player.id, role=MemberRole.PLAYER)
+    item = await make_item(
+        db,
+        campaign_id=campaign.id,
+        slug="shared",
+        restricted=True,
+        audience_user_ids=[player.id],
+    )
+
+    result = await item_service.get_item_by_slug(db, campaign.id, "shared", member)
+
+    assert result == item
+
+
+async def test_create_item_persists_audience_user_ids(db: AsyncSession) -> None:
+    owner = await make_user(db, supertokens_user_id="audience-owner", email="audience-owner@test.com")
+    player = await make_user(db, supertokens_user_id="audience-player", email="audience-player@test.com")
+    campaign = await make_campaign(db, owner_id=owner.id)
+    member = build_member(campaign_id=campaign.id, user_id=player.id, role=MemberRole.PLAYER)
+
+    item = await item_service.create_item(
+        db,
+        campaign_id=campaign.id,
+        slug="shared",
+        name="Shared",
+        description=None,
+        restricted=True,
+        audience_user_ids=[member.user_id],
+    )
+
+    await db.refresh(item)
+    assert item.audience_user_ids == [player.id]
+
+
+async def test_update_item_replaces_audience_user_ids(db: AsyncSession) -> None:
+    owner = await make_user(db, supertokens_user_id="audience-owner", email="audience-owner@test.com")
+    player = await make_user(db, supertokens_user_id="audience-player", email="audience-player@test.com")
+    campaign = await make_campaign(db, owner_id=owner.id)
+    member = build_member(campaign_id=campaign.id, user_id=player.id, role=MemberRole.PLAYER)
+    item = await make_item(
+        db,
+        campaign_id=campaign.id,
+        restricted=True,
+        audience_user_ids=[member.user_id],
+    )
+
+    await item_service.update_item(db, item, audience_user_ids=[owner.id])
+
+    await db.refresh(item)
+    assert item.audience_user_ids == [owner.id]
+
+
+async def test_update_item_preserves_when_omitted_audience_user_ids(db: AsyncSession) -> None:
+    owner = await make_user(db, supertokens_user_id="audience-owner", email="audience-owner@test.com")
+    player = await make_user(db, supertokens_user_id="audience-player", email="audience-player@test.com")
+    campaign = await make_campaign(db, owner_id=owner.id)
+    member = build_member(campaign_id=campaign.id, user_id=player.id, role=MemberRole.PLAYER)
+    item = await make_item(
+        db,
+        campaign_id=campaign.id,
+        restricted=True,
+        audience_user_ids=[member.user_id],
+    )
+
+    await item_service.update_item(db, item, description="Updated")
+
+    await db.refresh(item)
+    assert item.audience_user_ids == [player.id]
+
+
+async def test_update_item_clears_audience_user_ids(db: AsyncSession) -> None:
+    owner = await make_user(db, supertokens_user_id="audience-owner", email="audience-owner@test.com")
+    player = await make_user(db, supertokens_user_id="audience-player", email="audience-player@test.com")
+    campaign = await make_campaign(db, owner_id=owner.id)
+    member = build_member(campaign_id=campaign.id, user_id=player.id, role=MemberRole.PLAYER)
+    item = await make_item(
+        db,
+        campaign_id=campaign.id,
+        restricted=True,
+        audience_user_ids=[member.user_id],
+    )
+
+    await item_service.update_item(db, item, audience_user_ids=[])
+
+    await db.refresh(item)
+    assert item.audience_user_ids == []
 
 
 async def test_list_items_excludes_restricted_for_player(db: AsyncSession) -> None:
@@ -161,7 +271,7 @@ async def test_list_items_excludes_restricted_for_player(db: AsyncSession) -> No
     campaign = await make_campaign(db, owner_id=user.id, slug_id="itmv0001")
     visible = await make_item(db, campaign_id=campaign.id, slug="visible")
     await make_item(db, campaign_id=campaign.id, slug="secret", restricted=True)
-    result = await item_service.list_items(db, campaign.id, MemberRole.PLAYER)
+    result = await item_service.list_items(db, campaign.id, build_member(role=MemberRole.PLAYER))
     assert [item.id for item in result] == [visible.id]
 
 
@@ -169,7 +279,7 @@ async def test_list_items_includes_restricted_for_gm(db: AsyncSession) -> None:
     user = await make_user(db, supertokens_user_id="svc-itm-vis-list-gm", email="svc-itm-vis-list-gm@test.com")
     campaign = await make_campaign(db, owner_id=user.id, slug_id="itmv0002")
     secret = await make_item(db, campaign_id=campaign.id, slug="secret", restricted=True)
-    result = await item_service.list_items(db, campaign.id, MemberRole.GM)
+    result = await item_service.list_items(db, campaign.id, build_member(role=MemberRole.GM))
     assert secret.id in [item.id for item in result]
 
 
@@ -177,7 +287,7 @@ async def test_get_item_by_slug_restricted_returns_none_for_player(db: AsyncSess
     user = await make_user(db, supertokens_user_id="svc-itm-vis-get", email="svc-itm-vis-get@test.com")
     campaign = await make_campaign(db, owner_id=user.id, slug_id="itmv0003")
     await make_item(db, campaign_id=campaign.id, slug="secret", restricted=True)
-    result = await item_service.get_item_by_slug(db, campaign.id, "secret", MemberRole.PLAYER)
+    result = await item_service.get_item_by_slug(db, campaign.id, "secret", build_member(role=MemberRole.PLAYER))
     assert result is None
 
 
@@ -185,7 +295,7 @@ async def test_get_item_by_slug_restricted_returns_value_for_gm(db: AsyncSession
     user = await make_user(db, supertokens_user_id="svc-itm-vis-get-gm", email="svc-itm-vis-get-gm@test.com")
     campaign = await make_campaign(db, owner_id=user.id, slug_id="itmv0004")
     await make_item(db, campaign_id=campaign.id, slug="secret", restricted=True)
-    result = await item_service.get_item_by_slug(db, campaign.id, "secret", MemberRole.GM)
+    result = await item_service.get_item_by_slug(db, campaign.id, "secret", build_member(role=MemberRole.GM))
     assert result is not None
 
 
@@ -251,7 +361,7 @@ async def test_delete_item_removes_record(db: AsyncSession, tmp_path: Path) -> N
     item_slug = item.slug
     image_storage = LocalDiskStorage(root=str(tmp_path))
     await item_service.delete_item(db, item, image_storage)
-    result = await item_service.get_item_by_slug(db, campaign.id, item_slug, MemberRole.GM)
+    result = await item_service.get_item_by_slug(db, campaign.id, item_slug, build_member(role=MemberRole.GM))
     assert result is None
 
 

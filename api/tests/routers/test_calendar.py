@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from httpx import AsyncClient
 from pytest_mock import MockerFixture
 
-from api.models import Campaign, MemberRole
+from api.models import Campaign, CampaignMember, MemberRole
 from api.routers.campaigns.dependencies import require_campaign_member, require_campaign_owner
 from api.services.calendars.definition import CalendarDefinition
 from tests.helpers import build_campaign, build_campaign_calendar, build_chronicle_entry, build_member
@@ -21,8 +21,10 @@ _VALID_DEFINITION = {
 }
 
 
-def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> None:
-    inner_app.dependency_overrides[require_campaign_member] = lambda: build_member(campaign_id=campaign.id, role=role)
+def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> CampaignMember:
+    member = build_member(campaign_id=campaign.id, role=role)
+    inner_app.dependency_overrides[require_campaign_member] = lambda: member
+    return member
 
 
 def _allow_owner(inner_app: FastAPI, campaign: Campaign) -> None:
@@ -231,7 +233,7 @@ async def test_get_calendar_entries_delegates_and_returns_compact_response(
     entry = build_chronicle_entry(campaign_id=campaign.id, title="The Fall of Blackspire", restricted=True)
     entry.in_world_start_day = -5
     entry.in_world_end_day = 2
-    _allow_member(inner_app, campaign, role=role)
+    member = _allow_member(inner_app, campaign, role=role)
     mock_get = mocker.patch("api.services.calendars.get_calendar", return_value=calendar)
     mock_list = mocker.patch("api.services.chronicle.list_entries_in_day_range", return_value=[entry])
 
@@ -249,7 +251,7 @@ async def test_get_calendar_entries_delegates_and_returns_compact_response(
         ]
     }
     mock_get.assert_awaited_once_with(ANY, campaign.id)
-    mock_list.assert_awaited_once_with(ANY, campaign.id, role, -5, 2)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member, -5, 2)
 
 
 async def test_get_calendar_entries_returns_empty_list(
@@ -257,7 +259,7 @@ async def test_get_calendar_entries_returns_empty_list(
 ) -> None:
     client, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch(
         "api.services.calendars.get_calendar", return_value=build_campaign_calendar(campaign_id=campaign.id)
     )
@@ -268,7 +270,7 @@ async def test_get_calendar_entries_returns_empty_list(
     assert response.status_code == 200
     assert response.json() == {"chronicle_entries": []}
     mock_get.assert_awaited_once_with(ANY, campaign.id)
-    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.GM, 0, 0)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member, 0, 0)
 
 
 async def test_get_calendar_entries_returns_404_without_calendar(

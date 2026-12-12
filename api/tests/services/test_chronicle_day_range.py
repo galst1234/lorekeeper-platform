@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.models import MemberRole
 from api.services import chronicle as chronicle_service
-from tests.helpers import make_campaign, make_chronicle_entry, make_user
+from tests.helpers import build_member, make_campaign, make_chronicle_entry, make_user
 
 
 @pytest.mark.parametrize(
@@ -32,7 +32,9 @@ async def test_list_entries_in_day_range_inclusive_overlap(
     entry.in_world_end_day = end_day
     await db.flush()
 
-    entries = await chronicle_service.list_entries_in_day_range(db, campaign.id, MemberRole.GM, 10, 20)
+    entries = await chronicle_service.list_entries_in_day_range(
+        db, campaign.id, build_member(role=MemberRole.GM), 10, 20
+    )
 
     assert entries == ([entry] if expected else [])
 
@@ -46,7 +48,9 @@ async def test_list_entries_in_day_range_excludes_other_campaign(db: AsyncSessio
     entry.in_world_end_day = 20
     await db.flush()
 
-    entries = await chronicle_service.list_entries_in_day_range(db, campaign.id, MemberRole.GM, 10, 20)
+    entries = await chronicle_service.list_entries_in_day_range(
+        db, campaign.id, build_member(role=MemberRole.GM), 10, 20
+    )
 
     assert entries == []
 
@@ -62,7 +66,7 @@ async def test_list_entries_in_day_range_visibility(db: AsyncSession, role: Memb
         entry.in_world_end_day = -5
     await db.flush()
 
-    entries = await chronicle_service.list_entries_in_day_range(db, campaign.id, role, -5, -5)
+    entries = await chronicle_service.list_entries_in_day_range(db, campaign.id, build_member(role=role), -5, -5)
 
     expected_entries = [public_entry, restricted_entry] if role == MemberRole.GM else [public_entry]
     assert {entry.id for entry in entries} == {entry.id for entry in expected_entries}
@@ -82,6 +86,23 @@ async def test_list_entries_in_day_range_orders_by_start_then_occurred_at(db: As
         entry.in_world_end_day = 20
     await db.flush()
 
-    entries = await chronicle_service.list_entries_in_day_range(db, campaign.id, MemberRole.GM, 10, 20)
+    entries = await chronicle_service.list_entries_in_day_range(
+        db, campaign.id, build_member(role=MemberRole.GM), 10, 20
+    )
 
     assert [entry.slug for entry in entries] == ["first", "second", "last"]
+
+
+async def test_list_entries_in_day_range_includes_restricted_for_audience_member(db: AsyncSession) -> None:
+    owner = await make_user(db, supertokens_user_id="range-owner", email="range-owner@test.com")
+    player = await make_user(db, supertokens_user_id="range-player", email="range-player@test.com")
+    campaign = await make_campaign(db, owner_id=owner.id)
+    member = build_member(campaign_id=campaign.id, user_id=player.id, role=MemberRole.PLAYER)
+    entry = await make_chronicle_entry(db, campaign_id=campaign.id, restricted=True, audience_user_ids=[player.id])
+    entry.in_world_start_day = 5
+    entry.in_world_end_day = 10
+    await db.flush()
+
+    result = await chronicle_service.list_entries_in_day_range(db, campaign.id, member, 7, 8)
+
+    assert result == [entry]

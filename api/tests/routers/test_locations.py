@@ -13,8 +13,10 @@ from api.storage import ImageStorage, get_image_storage
 from tests.helpers import build_campaign, build_location, build_member
 
 
-def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> None:
-    inner_app.dependency_overrides[require_campaign_member] = lambda: build_member(campaign_id=campaign.id, role=role)
+def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> CampaignMember:
+    member = build_member(campaign_id=campaign.id, role=role)
+    inner_app.dependency_overrides[require_campaign_member] = lambda: member
+    return member
 
 
 def _forbid_member(inner_app: FastAPI) -> None:
@@ -34,7 +36,7 @@ async def test_list_locations_returns_200(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     location = build_location(campaign_id=campaign.id, slug="tavern", name="Tavern")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_list = mocker.patch("api.services.locations.list_locations", return_value=[location])
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/locations")
@@ -44,7 +46,7 @@ async def test_list_locations_returns_200(
     assert len(data) == 1
     assert data[0]["name"] == "Tavern"
     assert data[0]["slug"] == "tavern"
-    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.GM)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member)
 
 
 async def test_list_locations_returns_403_for_non_member(
@@ -305,7 +307,7 @@ async def test_get_location_returns_200(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     location = build_location(campaign_id=campaign.id, slug="tavern", name="Tavern", description="First stop")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=location)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/locations/tavern")
@@ -315,7 +317,7 @@ async def test_get_location_returns_200(
     assert data["name"] == "Tavern"
     assert data["slug"] == "tavern"
     assert data["description"] == "First stop"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", member)
 
 
 async def test_get_location_returns_403_for_non_member(
@@ -339,13 +341,13 @@ async def test_get_location_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=None)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/locations/nonexistent-location")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-location", MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-location", member)
 
 
 async def test_get_location_returns_404_for_wrong_campaign(
@@ -354,13 +356,13 @@ async def test_get_location_returns_404_for_wrong_campaign(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=None)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/locations/tavern")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", member)
 
 
 # --- Patch ---
@@ -376,7 +378,7 @@ async def test_patch_location_returns_200(
     updated = build_location(
         campaign_id=campaign.id, slug="tavern", name="Rebuilt Tavern", description="Updated description"
     )
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=location)
     mock_update = mocker.patch("api.services.locations.update_location", return_value=updated)
 
@@ -389,7 +391,7 @@ async def test_patch_location_returns_200(
     data = response.json()
     assert data["name"] == "Rebuilt Tavern"
     assert data["description"] == "Updated description"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", member, for_update=True)
     mock_update.assert_awaited_once_with(
         ANY, location, name="Rebuilt Tavern", description="Updated description", restricted=MISSING, tags=MISSING
     )
@@ -421,7 +423,7 @@ async def test_patch_location_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=None)
     mock_update = mocker.patch("api.services.locations.update_location")
 
@@ -431,7 +433,7 @@ async def test_patch_location_returns_404_not_found(
     )
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-location", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-location", member, for_update=True)
     mock_update.assert_not_called()
 
 
@@ -441,7 +443,7 @@ async def test_patch_location_returns_404_for_wrong_campaign(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=None)
     mock_update = mocker.patch("api.services.locations.update_location")
 
@@ -451,7 +453,7 @@ async def test_patch_location_returns_404_for_wrong_campaign(
     )
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", member, for_update=True)
     mock_update.assert_not_called()
 
 
@@ -463,7 +465,7 @@ async def test_patch_location_player_member_can_patch(
     campaign = build_campaign()
     location = build_location(campaign_id=campaign.id, slug="tavern")
     updated = build_location(campaign_id=campaign.id, slug="tavern", description="Player update")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=location)
     mock_update = mocker.patch("api.services.locations.update_location", return_value=updated)
 
@@ -474,7 +476,7 @@ async def test_patch_location_player_member_can_patch(
 
     assert response.status_code == 200
     assert response.json()["description"] == "Player update"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", MemberRole.PLAYER, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", member, for_update=True)
     mock_update.assert_awaited_once_with(
         ANY, location, name=MISSING, description="Player update", restricted=MISSING, tags=MISSING
     )
@@ -509,7 +511,7 @@ async def test_patch_location_gm_can_set_restricted_true(
     campaign = build_campaign()
     location = build_location(campaign_id=campaign.id, slug="tavern", restricted=False)
     updated = build_location(campaign_id=campaign.id, slug="tavern", restricted=True)
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=location)
     mock_update = mocker.patch("api.services.locations.update_location", return_value=updated)
 
@@ -520,7 +522,7 @@ async def test_patch_location_gm_can_set_restricted_true(
 
     assert response.status_code == 200
     assert response.json()["restricted"] is True
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", member, for_update=True)
     mock_update.assert_awaited_once_with(
         ANY, location, name=MISSING, description=MISSING, restricted=True, tags=MISSING
     )
@@ -536,14 +538,14 @@ async def test_delete_location_returns_204(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     location = build_location(campaign_id=campaign.id, slug="tavern")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=location)
     mock_delete = mocker.patch("api.services.locations.delete_location")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/locations/tavern")
 
     assert response.status_code == 204
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", member, for_update=True)
     mock_delete.assert_awaited_once_with(ANY, location, ANY)
 
 
@@ -570,14 +572,14 @@ async def test_delete_location_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=None)
     mock_delete = mocker.patch("api.services.locations.delete_location")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/locations/nonexistent-location")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-location", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-location", member, for_update=True)
     mock_delete.assert_not_called()
 
 
@@ -587,14 +589,14 @@ async def test_delete_location_returns_404_for_wrong_campaign(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=None)
     mock_delete = mocker.patch("api.services.locations.delete_location")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/locations/tavern")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", member, for_update=True)
     mock_delete.assert_not_called()
 
 
@@ -605,14 +607,14 @@ async def test_delete_location_player_member_can_delete(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     location = build_location(campaign_id=campaign.id, slug="tavern")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.locations.get_location_by_slug", return_value=location)
     mock_delete = mocker.patch("api.services.locations.delete_location")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/locations/tavern")
 
     assert response.status_code == 204
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", MemberRole.PLAYER, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "tavern", member, for_update=True)
     mock_delete.assert_awaited_once_with(ANY, location, ANY)
 
 

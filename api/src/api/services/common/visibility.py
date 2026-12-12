@@ -1,9 +1,9 @@
-from sqlalchemy import Select
+from sqlalchemy import Select, any_, or_
 
-from api.models import CampaignEntityBase, MemberRole
+from api.models import AudienceMixin, CampaignMember, MemberRole
 
 
-def apply_visibility_filter(query: Select, model: type[CampaignEntityBase], requester_role: MemberRole) -> Select:
-    if requester_role == MemberRole.GM:
+def apply_visibility_filter(query: Select, model: type[AudienceMixin], member: CampaignMember) -> Select:
+    if member.role == MemberRole.GM:
         return query
-    return query.where(model.restricted.is_(False))
+    return query.where(or_(model.restricted.is_(False), any_(model.audience_user_ids) == member.user_id))

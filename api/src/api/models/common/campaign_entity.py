@@ -3,14 +3,15 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import ARRAY, Boolean, DateTime, ForeignKey, String, text
+from sqlalchemy import ARRAY, DateTime, ForeignKey, String, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from api.database import Base
+from api.models.common.audience import AudienceMixin
 
 
-class CampaignEntityBase(Base):
+class CampaignEntityBase(AudienceMixin, Base):
     __abstract__ = True
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -25,7 +26,6 @@ class CampaignEntityBase(Base):
         nullable=False,
     )
     slug: Mapped[str] = mapped_column(String, nullable=False)
-    restricted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     tags: Mapped[list[str]] = mapped_column(
         ARRAY(String),
         nullable=False,

@@ -104,7 +104,7 @@ async def list_characters(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
     character_type: CharacterType | None = None,
 ) -> list[CharacterResponse]:
-    characters = await character_service.list_characters(db, member.campaign_id, member.role, character_type)
+    characters = await character_service.list_characters(db, member.campaign_id, member, character_type)
     return [_to_response(character, image_storage) for character in characters]
 
 
@@ -142,7 +142,7 @@ async def get_character(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> CharacterResponse:
-    character = await character_service.get_character_by_slug(db, member.campaign_id, character_slug, member.role)
+    character = await character_service.get_character_by_slug(db, member.campaign_id, character_slug, member)
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")
     return _to_response(character, image_storage)
@@ -159,7 +159,7 @@ async def patch_character(
     if body.restricted is not MISSING and body.restricted and member.role != MemberRole.GM:
         raise HTTPException(status_code=403, detail="Only the GM can mark a character as restricted")
     character = await character_service.get_character_by_slug(
-        db, member.campaign_id, character_slug, member.role, for_update=True
+        db, member.campaign_id, character_slug, member, for_update=True
     )
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")
@@ -183,7 +183,7 @@ async def delete_character(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> None:
     character = await character_service.get_character_by_slug(
-        db, member.campaign_id, character_slug, member.role, for_update=True
+        db, member.campaign_id, character_slug, member, for_update=True
     )
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")
@@ -199,7 +199,7 @@ async def upload_character_image(
     file: Annotated[UploadFile, File()],
 ) -> CharacterResponse:
     character = await character_service.get_character_by_slug(
-        db, member.campaign_id, character_slug, member.role, for_update=True
+        db, member.campaign_id, character_slug, member, for_update=True
     )
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")
@@ -225,7 +225,7 @@ async def delete_character_image(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> None:
     character = await character_service.get_character_by_slug(
-        db, member.campaign_id, character_slug, member.role, for_update=True
+        db, member.campaign_id, character_slug, member, for_update=True
     )
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")

@@ -144,7 +144,7 @@ async def get_calendar_entries(
     calendar = await calendar_service.get_calendar(db, member.campaign_id)
     if calendar is None:
         raise HTTPException(status_code=404, detail="No calendar configured for this campaign")
-    entries = await chronicle_service.list_entries_in_day_range(db, member.campaign_id, member.role, start_day, end_day)
+    entries = await chronicle_service.list_entries_in_day_range(db, member.campaign_id, member, start_day, end_day)
     return CalendarEntriesResponse(chronicle_entries=[_to_calendar_entry(entry) for entry in entries])
 
 

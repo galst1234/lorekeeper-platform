@@ -96,7 +96,7 @@ async def list_locations(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> list[LocationResponse]:
-    locations = await location_service.list_locations(db, member.campaign_id, member.role)
+    locations = await location_service.list_locations(db, member.campaign_id, member)
     return [_to_response(location, image_storage) for location in locations]
 
 
@@ -134,7 +134,7 @@ async def get_location(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> LocationResponse:
-    location = await location_service.get_location_by_slug(db, member.campaign_id, location_slug, member.role)
+    location = await location_service.get_location_by_slug(db, member.campaign_id, location_slug, member)
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")
     return _to_response(location, image_storage)
@@ -151,7 +151,7 @@ async def patch_location(
     if body.restricted is not MISSING and body.restricted and member.role != MemberRole.GM:
         raise HTTPException(status_code=403, detail="Only the GM can mark a location as restricted")
     location = await location_service.get_location_by_slug(
-        db, member.campaign_id, location_slug, member.role, for_update=True
+        db, member.campaign_id, location_slug, member, for_update=True
     )
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")
@@ -174,7 +174,7 @@ async def delete_location(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> None:
     location = await location_service.get_location_by_slug(
-        db, member.campaign_id, location_slug, member.role, for_update=True
+        db, member.campaign_id, location_slug, member, for_update=True
     )
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")
@@ -190,7 +190,7 @@ async def upload_location_image(
     file: Annotated[UploadFile, File()],
 ) -> LocationResponse:
     location = await location_service.get_location_by_slug(
-        db, member.campaign_id, location_slug, member.role, for_update=True
+        db, member.campaign_id, location_slug, member, for_update=True
     )
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")
@@ -216,7 +216,7 @@ async def delete_location_image(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> None:
     location = await location_service.get_location_by_slug(
-        db, member.campaign_id, location_slug, member.role, for_update=True
+        db, member.campaign_id, location_slug, member, for_update=True
     )
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")

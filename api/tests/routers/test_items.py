@@ -13,8 +13,10 @@ from api.storage import ImageStorage, get_image_storage
 from tests.helpers import build_campaign, build_item, build_member
 
 
-def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> None:
-    inner_app.dependency_overrides[require_campaign_member] = lambda: build_member(campaign_id=campaign.id, role=role)
+def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> CampaignMember:
+    member = build_member(campaign_id=campaign.id, role=role)
+    inner_app.dependency_overrides[require_campaign_member] = lambda: member
+    return member
 
 
 def _forbid_member(inner_app: FastAPI) -> None:
@@ -34,7 +36,7 @@ async def test_list_items_returns_200(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     item = build_item(campaign_id=campaign.id, slug="sword", name="Sword")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_list = mocker.patch("api.services.items.list_items", return_value=[item])
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/items")
@@ -44,22 +46,22 @@ async def test_list_items_returns_200(
     assert len(data) == 1
     assert data[0]["name"] == "Sword"
     assert data[0]["slug"] == "sword"
-    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.GM)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member)
 
 
-async def test_list_items_delegates_member_role_for_player(
+async def test_list_items_delegates_member_for_player(
     campaigns_client: tuple[AsyncClient, FastAPI],
     mocker: MockerFixture,
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_list = mocker.patch("api.services.items.list_items", return_value=[])
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/items")
 
     assert response.status_code == 200
-    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.PLAYER)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member)
 
 
 async def test_list_items_returns_403_for_non_member(
@@ -287,7 +289,7 @@ async def test_get_item_returns_200(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     item = build_item(campaign_id=campaign.id, slug="sword", name="Sword")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=item)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/items/sword")
@@ -295,23 +297,23 @@ async def test_get_item_returns_200(
     assert response.status_code == 200
     assert response.json()["name"] == "Sword"
     assert response.json()["slug"] == "sword"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", member)
 
 
-async def test_get_item_delegates_member_role_for_player(
+async def test_get_item_delegates_member_for_player(
     campaigns_client: tuple[AsyncClient, FastAPI],
     mocker: MockerFixture,
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     item = build_item(campaign_id=campaign.id, slug="sword", name="Sword")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=item)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/items/sword")
 
     assert response.status_code == 200
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", MemberRole.PLAYER)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", member)
 
 
 async def test_get_item_returns_403_for_non_member(
@@ -335,13 +337,13 @@ async def test_get_item_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=None)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/items/nonexistent-item")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-item", MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-item", member)
 
 
 # --- Patch ---
@@ -355,7 +357,7 @@ async def test_patch_item_returns_200(
     campaign = build_campaign()
     item = build_item(campaign_id=campaign.id, slug="old-item", name="Old")
     updated = build_item(campaign_id=campaign.id, slug="old-item", name="New")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=item)
     mock_update = mocker.patch("api.services.items.update_item", return_value=updated)
 
@@ -363,7 +365,7 @@ async def test_patch_item_returns_200(
 
     assert response.status_code == 200
     assert response.json()["name"] == "New"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "old-item", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "old-item", member, for_update=True)
     mock_update.assert_awaited_once_with(ANY, item, name="New", description=MISSING, restricted=MISSING, tags=MISSING)
 
 
@@ -390,14 +392,14 @@ async def test_patch_item_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=None)
     mock_update = mocker.patch("api.services.items.update_item")
 
     response = await ac.patch(f"/api/v1/campaigns/{campaign.slug}/items/nonexistent-item", json={"name": "New"})
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-item", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-item", member, for_update=True)
     mock_update.assert_not_called()
 
 
@@ -426,7 +428,7 @@ async def test_patch_item_gm_can_set_restricted_true(
     campaign = build_campaign()
     item = build_item(campaign_id=campaign.id, slug="sword", name="Sword", restricted=False)
     updated = build_item(campaign_id=campaign.id, slug="sword", name="Sword", restricted=True)
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=item)
     mock_update = mocker.patch("api.services.items.update_item", return_value=updated)
 
@@ -434,7 +436,7 @@ async def test_patch_item_gm_can_set_restricted_true(
 
     assert response.status_code == 200
     assert response.json()["restricted"] is True
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", member, for_update=True)
     mock_update.assert_awaited_once_with(ANY, item, name=MISSING, description=MISSING, restricted=True, tags=MISSING)
 
 
@@ -446,7 +448,7 @@ async def test_patch_item_player_can_update_non_restricted_fields(
     campaign = build_campaign()
     item = build_item(campaign_id=campaign.id, slug="sword", name="Sword")
     updated = build_item(campaign_id=campaign.id, slug="sword", name="Sword Renamed")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=item)
     mock_update = mocker.patch("api.services.items.update_item", return_value=updated)
 
@@ -454,7 +456,7 @@ async def test_patch_item_player_can_update_non_restricted_fields(
 
     assert response.status_code == 200
     assert response.json()["name"] == "Sword Renamed"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", MemberRole.PLAYER, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", member, for_update=True)
     mock_update.assert_awaited_once_with(
         ANY, item, name="Sword Renamed", description=MISSING, restricted=MISSING, tags=MISSING
     )
@@ -470,14 +472,14 @@ async def test_delete_item_returns_204(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     item = build_item(campaign_id=campaign.id, slug="sword")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=item)
     mock_delete = mocker.patch("api.services.items.delete_item")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/items/sword")
 
     assert response.status_code == 204
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", member, for_update=True)
     mock_delete.assert_awaited_once_with(ANY, item, ANY)
 
 
@@ -504,14 +506,14 @@ async def test_delete_item_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=None)
     mock_delete = mocker.patch("api.services.items.delete_item")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/items/nonexistent-item")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-item", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-item", member, for_update=True)
     mock_delete.assert_not_called()
 
 
@@ -522,14 +524,14 @@ async def test_delete_item_player_member_can_delete(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     item = build_item(campaign_id=campaign.id, slug="sword")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.items.get_item_by_slug", return_value=item)
     mock_delete = mocker.patch("api.services.items.delete_item")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/items/sword")
 
     assert response.status_code == 204
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", MemberRole.PLAYER, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "sword", member, for_update=True)
     mock_delete.assert_awaited_once_with(ANY, item, ANY)
 
 
