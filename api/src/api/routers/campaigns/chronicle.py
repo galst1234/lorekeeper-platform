@@ -9,13 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from api.database import get_db
 from api.models import CampaignMember, ChronicleEntry, User
-from api.routers._openapi import (
-    CONFLICT,
-    FORBIDDEN,
-    INVALID_AUDIENCE_OR_IN_WORLD_DATE,
-    NOT_FOUND,
-    UNAUTHENTICATED,
-)
+from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_IN_WORLD_DATE, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.routers.common.campaign_entity import (
     CampaignEntityCreateModel,
@@ -191,7 +185,7 @@ async def list_chronicle_entries(
 @router.post(
     "",
     status_code=201,
-    responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT | INVALID_AUDIENCE_OR_IN_WORLD_DATE,
+    responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT | INVALID_IN_WORLD_DATE,
 )
 async def create_chronicle_entry(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
@@ -242,7 +236,7 @@ async def get_chronicle_entry(
 
 @router.patch(
     "/{entry_slug}",
-    responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | INVALID_AUDIENCE_OR_IN_WORLD_DATE,
+    responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | INVALID_IN_WORLD_DATE,
 )
 async def patch_chronicle_entry(
     entry_slug: str,

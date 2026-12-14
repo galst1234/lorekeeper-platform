@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.config import settings
 from api.database import get_db
 from api.models import CampaignMember, Item
-from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_AUDIENCE, INVALID_IMAGE, NOT_FOUND, UNAUTHENTICATED
+from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_IMAGE, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.routers.common.campaign_entity import (
     CampaignEntityCreateModel,
@@ -106,7 +106,7 @@ async def list_items(
     return [_to_response(item, image_storage) for item in items]
 
 
-@router.post("", status_code=201, responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT | INVALID_AUDIENCE)
+@router.post("", status_code=201, responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT)
 async def create_item(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     body: CreateItemRequest,
@@ -147,7 +147,7 @@ async def get_item(
     return _to_response(item, image_storage)
 
 
-@router.patch("/{item_slug}", responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | INVALID_AUDIENCE)
+@router.patch("/{item_slug}", responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND)
 async def patch_item(
     item_slug: str,
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
