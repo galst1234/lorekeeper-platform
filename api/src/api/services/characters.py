@@ -59,8 +59,8 @@ async def create_character(
         character_type=character_type,
         description=description,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
-        tags=tags if tags is not None else [],
+        audience_user_ids=audience_user_ids or [],
+        tags=tags or [],
     )
     try:
         db.add(character)

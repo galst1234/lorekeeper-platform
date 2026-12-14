@@ -83,7 +83,7 @@ async def make_character(
         character_type=character_type,
         description=description,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
+        audience_user_ids=audience_user_ids or [],
     )
     db.add(character)
     await db.flush()
@@ -108,7 +108,7 @@ async def make_item(
         name=name,
         description=description,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
+        audience_user_ids=audience_user_ids or [],
     )
     db.add(item)
     await db.flush()
@@ -139,7 +139,7 @@ async def make_chronicle_entry(
         body=body,
         author_id=author_id,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
+        audience_user_ids=audience_user_ids or [],
     )
     db.add(entry)
     await db.flush()
@@ -164,7 +164,7 @@ async def make_location(
         name=name,
         description=description,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
+        audience_user_ids=audience_user_ids or [],
     )
     db.add(location)
     await db.flush()
@@ -285,9 +285,9 @@ def build_character(
         character_type=character_type,
         description=description,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
+        audience_user_ids=audience_user_ids or [],
         image_key=image_key,
-        tags=tags if tags is not None else [],
+        tags=tags or [],
         created_at=now,
         updated_at=now,
     )
@@ -314,9 +314,9 @@ def build_item(
         name=name,
         description=description,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
+        audience_user_ids=audience_user_ids or [],
         image_key=image_key,
-        tags=tags if tags is not None else [],
+        tags=tags or [],
         created_at=now,
         updated_at=now,
     )
@@ -343,9 +343,9 @@ def build_location(
         name=name,
         description=description,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
+        audience_user_ids=audience_user_ids or [],
         image_key=image_key,
-        tags=tags if tags is not None else [],
+        tags=tags or [],
         created_at=now,
         updated_at=now,
     )
@@ -379,8 +379,8 @@ def build_chronicle_entry(
         author_id=author_id,
         author=author,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
-        tags=tags if tags is not None else [],
+        audience_user_ids=audience_user_ids or [],
+        tags=tags or [],
         created_at=now,
         updated_at=now,
     )

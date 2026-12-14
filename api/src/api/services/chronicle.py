@@ -117,8 +117,8 @@ async def create_entry(
         body=body,
         author_id=author_id,
         restricted=restricted,
-        audience_user_ids=audience_user_ids if audience_user_ids is not None else [],
-        tags=tags if tags is not None else [],
+        audience_user_ids=audience_user_ids or [],
+        tags=tags or [],
     )
     try:
         await _apply_in_world_date(db, entry, in_world_date, advance_current_date)
