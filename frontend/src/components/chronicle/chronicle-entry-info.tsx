@@ -5,9 +5,9 @@ import { useState } from "react";
 import { calendarEntriesQueryKey, calendarQueryOptions } from "@/api/calendar";
 import type { ChronicleEntryDetailResponse } from "@/api/generated";
 import { deleteChronicleEntryMutation, listChronicleEntriesQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import { RestrictedBadge } from "@/components/audience/restricted-badge";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { TagRow } from "@/components/tags/tag-row";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatInWorldDateRange } from "@/lib/calendar";
@@ -47,9 +47,11 @@ export function ChronicleEntryInfo({ entry, campaignSlug }: ChronicleEntryInfoPr
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-3xl font-bold">{entry.title}</h1>
             {entry.restricted && (
-              <Badge variant="outline" className="translate-y-1">
-                Restricted
-              </Badge>
+              <RestrictedBadge
+                campaignSlug={campaignSlug}
+                audienceUserIds={entry.audience_user_ids}
+                className="translate-y-1"
+              />
             )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">

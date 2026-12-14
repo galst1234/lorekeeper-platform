@@ -4,6 +4,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { CharacterResponse } from "@/api/generated";
 import { deleteCharacterMutation, listCharactersQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import { RestrictedBadge } from "@/components/audience/restricted-badge";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { TagRow } from "@/components/tags/tag-row";
 import { Badge } from "@/components/ui/badge";
@@ -37,9 +38,11 @@ export function CharacterInfo({ character, campaignSlug }: CharacterInfoProps) {
             {character.character_type.toUpperCase()}
           </Badge>
           {character.restricted && (
-            <Badge variant="outline" className="translate-y-1">
-              Restricted
-            </Badge>
+            <RestrictedBadge
+              campaignSlug={campaignSlug}
+              audienceUserIds={character.audience_user_ids}
+              className="translate-y-1"
+            />
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0">

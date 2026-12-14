@@ -24,5 +24,5 @@ async def list_campaign_tags(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> CampaignTagsResponse:
-    tags = await tag_service.list_campaign_tags(db, member.campaign_id, member.role)
+    tags = await tag_service.list_campaign_tags(db, member.campaign_id, member)
     return CampaignTagsResponse(tags=tags)

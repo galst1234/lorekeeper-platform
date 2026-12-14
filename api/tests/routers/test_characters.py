@@ -1,3 +1,4 @@
+import uuid
 from unittest.mock import ANY
 
 import pytest
@@ -9,12 +10,21 @@ from pytest_mock import MockerFixture
 from api.models import Campaign, CampaignMember, CharacterType, MemberRole
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.services.characters import CharacterSlugConflictError
+from api.services.common.audience import AudienceValidationError
 from api.storage import ImageStorage, get_image_storage
 from tests.helpers import build_campaign, build_character, build_member
 
 
-def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> None:
-    inner_app.dependency_overrides[require_campaign_member] = lambda: build_member(campaign_id=campaign.id, role=role)
+@pytest.fixture(autouse=True)
+def mock_audience_services(mocker: MockerFixture) -> None:
+    mocker.patch("api.services.common.audience.prepare_create_audience", return_value=[])
+    mocker.patch("api.services.common.audience.prepare_patch_audience", return_value=[])
+
+
+def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> CampaignMember:
+    member = build_member(campaign_id=campaign.id, role=role)
+    inner_app.dependency_overrides[require_campaign_member] = lambda: member
+    return member
 
 
 def _forbid_member(inner_app: FastAPI) -> None:
@@ -34,7 +44,7 @@ async def test_list_characters_returns_200(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     character = build_character(campaign_id=campaign.id, slug="aria", name="Aria")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_list = mocker.patch("api.services.characters.list_characters", return_value=[character])
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/characters")
@@ -45,22 +55,22 @@ async def test_list_characters_returns_200(
     assert data[0]["name"] == "Aria"
     assert data[0]["slug"] == "aria"
     assert data[0]["character_type"] == "pc"
-    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.GM, None)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member, None)
 
 
-async def test_list_characters_delegates_member_role_for_player(
+async def test_list_characters_delegates_member_for_player(
     campaigns_client: tuple[AsyncClient, FastAPI],
     mocker: MockerFixture,
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_list = mocker.patch("api.services.characters.list_characters", return_value=[])
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/characters")
 
     assert response.status_code == 200
-    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.PLAYER, None)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member, None)
 
 
 async def test_list_characters_returns_403_for_non_member(
@@ -110,6 +120,7 @@ async def test_create_character_returns_201(
         character_type=CharacterType.PC,
         description=None,
         restricted=False,
+        audience_user_ids=[],
         tags=[],
     )
 
@@ -227,6 +238,7 @@ async def test_create_character_slug_conflict_returns_409(
         character_type=CharacterType.NPC,
         description=None,
         restricted=False,
+        audience_user_ids=[],
         tags=[],
     )
 
@@ -255,6 +267,7 @@ async def test_create_character_player_member_can_create(
         character_type=CharacterType.PC,
         description=None,
         restricted=False,
+        audience_user_ids=[],
         tags=[],
     )
 
@@ -284,6 +297,7 @@ async def test_create_character_restricted_defaults_false(
         character_type=CharacterType.PC,
         description=None,
         restricted=False,
+        audience_user_ids=[],
         tags=[],
     )
 
@@ -313,26 +327,9 @@ async def test_create_character_gm_can_set_restricted_true(
         character_type=CharacterType.PC,
         description=None,
         restricted=True,
+        audience_user_ids=[],
         tags=[],
     )
-
-
-async def test_create_character_player_cannot_set_restricted_true(
-    campaigns_client: tuple[AsyncClient, FastAPI],
-    mocker: MockerFixture,
-) -> None:
-    ac, inner_app = campaigns_client
-    campaign = build_campaign()
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
-    mock_create = mocker.patch("api.services.characters.create_character")
-
-    response = await ac.post(
-        f"/api/v1/campaigns/{campaign.slug}/characters",
-        json={"slug": "aria", "name": "Aria", "character_type": "pc", "restricted": True},
-    )
-
-    assert response.status_code == 403
-    mock_create.assert_not_called()
 
 
 # --- Get ---
@@ -345,7 +342,7 @@ async def test_get_character_returns_200(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     character = build_character(campaign_id=campaign.id, slug="aria", name="Aria")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=character)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/characters/aria")
@@ -353,23 +350,23 @@ async def test_get_character_returns_200(
     assert response.status_code == 200
     assert response.json()["name"] == "Aria"
     assert response.json()["slug"] == "aria"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", member)
 
 
-async def test_get_character_delegates_member_role_for_player(
+async def test_get_character_delegates_member_for_player(
     campaigns_client: tuple[AsyncClient, FastAPI],
     mocker: MockerFixture,
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     character = build_character(campaign_id=campaign.id, slug="aria", name="Aria")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=character)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/characters/aria")
 
     assert response.status_code == 200
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", MemberRole.PLAYER)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", member)
 
 
 async def test_get_character_returns_403_for_non_member(
@@ -393,13 +390,13 @@ async def test_get_character_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=None)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/characters/nonexistent-character")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-character", MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-character", member)
 
 
 # --- Patch ---
@@ -413,7 +410,7 @@ async def test_patch_character_returns_200(
     campaign = build_campaign()
     character = build_character(campaign_id=campaign.id, slug="old-char", name="Old")
     updated = build_character(campaign_id=campaign.id, slug="old-char", name="New")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=character)
     mock_update = mocker.patch("api.services.characters.update_character", return_value=updated)
 
@@ -424,9 +421,16 @@ async def test_patch_character_returns_200(
 
     assert response.status_code == 200
     assert response.json()["name"] == "New"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "old-char", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "old-char", member, for_update=True)
     mock_update.assert_awaited_once_with(
-        ANY, character, name="New", character_type=MISSING, description=MISSING, restricted=MISSING, tags=MISSING
+        ANY,
+        character,
+        name="New",
+        character_type=MISSING,
+        description=MISSING,
+        restricted=MISSING,
+        audience_user_ids=[],
+        tags=MISSING,
     )
 
 
@@ -456,7 +460,7 @@ async def test_patch_character_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=None)
     mock_update = mocker.patch("api.services.characters.update_character")
 
@@ -466,27 +470,7 @@ async def test_patch_character_returns_404_not_found(
     )
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-character", MemberRole.GM, for_update=True)
-    mock_update.assert_not_called()
-
-
-async def test_patch_character_player_cannot_set_restricted_true(
-    campaigns_client: tuple[AsyncClient, FastAPI],
-    mocker: MockerFixture,
-) -> None:
-    ac, inner_app = campaigns_client
-    campaign = build_campaign()
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
-    mock_get = mocker.patch("api.services.characters.get_character_by_slug")
-    mock_update = mocker.patch("api.services.characters.update_character")
-
-    response = await ac.patch(
-        f"/api/v1/campaigns/{campaign.slug}/characters/aria",
-        json={"restricted": True},
-    )
-
-    assert response.status_code == 403
-    mock_get.assert_not_called()
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-character", member, for_update=True)
     mock_update.assert_not_called()
 
 
@@ -510,7 +494,14 @@ async def test_patch_character_gm_can_set_restricted_true(
     assert response.status_code == 200
     assert response.json()["restricted"] is True
     mock_update.assert_awaited_once_with(
-        ANY, character, name=MISSING, character_type=MISSING, description=MISSING, restricted=True, tags=MISSING
+        ANY,
+        character,
+        name=MISSING,
+        character_type=MISSING,
+        description=MISSING,
+        restricted=True,
+        audience_user_ids=[],
+        tags=MISSING,
     )
 
 
@@ -522,7 +513,7 @@ async def test_patch_character_player_can_update_non_restricted_fields(
     campaign = build_campaign()
     character = build_character(campaign_id=campaign.id, slug="aria", name="Aria")
     updated = build_character(campaign_id=campaign.id, slug="aria", name="Aria Renamed")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=character)
     mock_update = mocker.patch("api.services.characters.update_character", return_value=updated)
 
@@ -533,7 +524,7 @@ async def test_patch_character_player_can_update_non_restricted_fields(
 
     assert response.status_code == 200
     assert response.json()["name"] == "Aria Renamed"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", MemberRole.PLAYER, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", member, for_update=True)
     mock_update.assert_awaited_once_with(
         ANY,
         character,
@@ -541,6 +532,7 @@ async def test_patch_character_player_can_update_non_restricted_fields(
         character_type=MISSING,
         description=MISSING,
         restricted=MISSING,
+        audience_user_ids=[],
         tags=MISSING,
     )
 
@@ -555,14 +547,14 @@ async def test_delete_character_returns_204(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     character = build_character(campaign_id=campaign.id, slug="aria")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=character)
     mock_delete = mocker.patch("api.services.characters.delete_character")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/characters/aria")
 
     assert response.status_code == 204
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", member, for_update=True)
     mock_delete.assert_awaited_once_with(ANY, character, ANY)
 
 
@@ -589,14 +581,14 @@ async def test_delete_character_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=None)
     mock_delete = mocker.patch("api.services.characters.delete_character")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/characters/nonexistent-character")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-character", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-character", member, for_update=True)
     mock_delete.assert_not_called()
 
 
@@ -607,14 +599,14 @@ async def test_delete_character_player_member_can_delete(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     character = build_character(campaign_id=campaign.id, slug="aria")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=character)
     mock_delete = mocker.patch("api.services.characters.delete_character")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/characters/aria")
 
     assert response.status_code == 204
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", MemberRole.PLAYER, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "aria", member, for_update=True)
     mock_delete.assert_awaited_once_with(ANY, character, ANY)
 
 
@@ -842,3 +834,91 @@ async def test_delete_character_also_removes_image_file(
 
     assert response.status_code == 204
     mock_delete.assert_awaited_once_with(ANY, character, image_storage)
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+async def test_audience_preparation_is_delegated_for_restricted_player(
+    campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture, method: str
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    stored_audience = [uuid.uuid4()]
+    entity = build_character(campaign_id=campaign.id, slug="test-entry", audience_user_ids=stored_audience)
+    mocker.patch("api.services.characters.get_character_by_slug", return_value=entity)
+    mock_create = mocker.patch("api.services.characters.create_character", return_value=entity)
+    mock_update = mocker.patch("api.services.characters.update_character", return_value=entity)
+    supplied_audience = [uuid.uuid4()]
+    prepared_audience = [*supplied_audience, member.user_id]
+    preparation = mocker.patch(
+        f"api.services.common.audience.prepare_{'create' if method == 'post' else 'patch'}_audience",
+        return_value=prepared_audience,
+    )
+    payload = {"slug": "test-entry", "name": "Test Entry", "restricted": True, "character_type": "pc"}
+    payload["audience_user_ids"] = [str(user_id) for user_id in supplied_audience]
+    path = f"/api/v1/campaigns/{campaign.slug}/characters"
+    if method == "patch":
+        path += "/test-entry"
+
+    response = await client.request(method, path, json=payload)
+
+    assert response.status_code == (201 if method == "post" else 200)
+    if method == "post":
+        preparation.assert_awaited_once_with(ANY, member, restricted=True, audience_user_ids=supplied_audience)
+        assert mock_create.await_args.kwargs["audience_user_ids"] == prepared_audience
+        mock_update.assert_not_called()
+    else:
+        preparation.assert_awaited_once_with(
+            ANY,
+            member,
+            restricted=True,
+            audience_user_ids=supplied_audience,
+            current_restricted=False,
+            current_audience_user_ids=stored_audience,
+        )
+        assert mock_update.await_args.kwargs["audience_user_ids"] == prepared_audience
+        mock_create.assert_not_called()
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+async def test_audience_validation_error_maps_to_422(
+    campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture, method: str
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    _allow_member(inner_app, campaign)
+    entity = build_character(campaign_id=campaign.id, slug="test-entry")
+    mocker.patch("api.services.characters.get_character_by_slug", return_value=entity)
+    mock_create = mocker.patch("api.services.characters.create_character")
+    mock_update = mocker.patch("api.services.characters.update_character")
+    preparation = mocker.patch(
+        f"api.services.common.audience.prepare_{'create' if method == 'post' else 'patch'}_audience",
+        side_effect=AudienceValidationError("Invalid audience"),
+    )
+    path = f"/api/v1/campaigns/{campaign.slug}/characters"
+    if method == "patch":
+        path += "/test-entry"
+
+    response = await client.request(
+        method, path, json={"slug": "test-entry", "name": "Test Entry", "restricted": True, "character_type": "pc"}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Invalid audience"
+    preparation.assert_awaited_once()
+    mock_create.assert_not_called()
+    mock_update.assert_not_called()
+
+
+async def test_response_includes_audience(campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    member = _allow_member(inner_app, campaign)
+    entity = build_character(campaign_id=campaign.id, slug="test-entry", audience_user_ids=[member.user_id])
+    mock_get = mocker.patch("api.services.characters.get_character_by_slug", return_value=entity)
+
+    response = await client.get(f"/api/v1/campaigns/{campaign.slug}/characters/test-entry")
+
+    assert response.status_code == 200
+    assert response.json()["audience_user_ids"] == [str(member.user_id)]
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "test-entry", member)

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.models import Item, MemberRole
+from api.models import CampaignMember, Item
 from api.services.common.visibility import apply_visibility_filter
 from api.storage import ImageStorage
 
@@ -28,9 +28,9 @@ def _is_slug_conflict(exc: BaseException) -> bool:
     )
 
 
-async def list_items(db: AsyncSession, campaign_id: uuid.UUID, requester_role: MemberRole) -> list[Item]:
+async def list_items(db: AsyncSession, campaign_id: uuid.UUID, requester: CampaignMember) -> list[Item]:
     query = select(Item).where(Item.campaign_id == campaign_id).order_by(Item.name.asc())
-    query = apply_visibility_filter(query, Item, requester_role)
+    query = apply_visibility_filter(query, Item, requester)
     return list(await db.scalars(query))
 
 
@@ -42,6 +42,7 @@ async def create_item(
     description: str | None,
     restricted: bool = False,
     tags: list[str] | None = None,
+    audience_user_ids: list[uuid.UUID] | None = None,
 ) -> Item:
     item = Item(
         campaign_id=campaign_id,
@@ -49,7 +50,8 @@ async def create_item(
         name=name,
         description=description,
         restricted=restricted,
-        tags=tags if tags is not None else [],
+        audience_user_ids=audience_user_ids or [],
+        tags=tags or [],
     )
     try:
         db.add(item)
@@ -68,7 +70,7 @@ async def get_item_by_slug(
     db: AsyncSession,
     campaign_id: uuid.UUID,
     item_slug: str,
-    requester_role: MemberRole,
+    requester: CampaignMember,
     *,
     for_update: bool = False,
 ) -> Item | None:
@@ -76,7 +78,7 @@ async def get_item_by_slug(
         Item.campaign_id == campaign_id,
         Item.slug == item_slug,
     )
-    query = apply_visibility_filter(query, Item, requester_role)
+    query = apply_visibility_filter(query, Item, requester)
     if for_update:
         query = query.with_for_update()
     return await db.scalar(query)
@@ -89,6 +91,7 @@ async def update_item(
     name: str | MISSING = MISSING,
     description: str | MISSING | None = MISSING,
     restricted: bool | MISSING = MISSING,
+    audience_user_ids: list[uuid.UUID] | MISSING = MISSING,
     tags: list[str] | MISSING = MISSING,
 ) -> Item:
     if name is not MISSING:
@@ -97,6 +100,8 @@ async def update_item(
         item.description = description
     if restricted is not MISSING:
         item.restricted = restricted
+    if audience_user_ids is not MISSING:
+        item.audience_user_ids = audience_user_ids
     if tags is not MISSING:
         item.tags = tags
     await db.commit()

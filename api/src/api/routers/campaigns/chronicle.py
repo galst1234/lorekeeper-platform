@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
 from api.database import get_db
-from api.models import CampaignMember, ChronicleEntry, MemberRole, User
+from api.models import CampaignMember, ChronicleEntry, User
 from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_IN_WORLD_DATE, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.routers.common.campaign_entity import (
@@ -18,6 +18,8 @@ from api.routers.common.campaign_entity import (
 )
 from api.services import chronicle as chronicle_service
 from api.services.chronicle import EntrySlugConflictError, InvalidInWorldDateError
+from api.services.common import audience as audience_service
+from api.services.common.audience import AudienceValidationError
 from api.services.common.in_world_date import InWorldDate, build_in_world_date
 
 router = APIRouter(prefix="/chronicle/entries", tags=["Chronicle"])
@@ -51,6 +53,7 @@ class ChronicleEntryResponse(CampaignEntityResponse):
                 "body": "The party stormed the keep at dusk.",
                 "restricted": False,
                 "tags": ["battle", "turning-point"],
+                "audience_user_ids": [],
                 "created_at": "2024-01-16T02:30:00Z",
                 "updated_at": "2024-01-16T02:30:00Z",
             }
@@ -75,6 +78,7 @@ class ChronicleEntryDetailResponse(ChronicleEntryResponse):
                 "body": "The party stormed the keep at dusk.",
                 "restricted": False,
                 "tags": ["battle", "turning-point"],
+                "audience_user_ids": [],
                 "created_at": "2024-01-16T02:30:00Z",
                 "updated_at": "2024-01-16T02:30:00Z",
                 "author": {
@@ -99,6 +103,7 @@ class CreateChronicleEntryRequest(CampaignEntityCreateModel):
                 "advance_current_date": True,
                 "body": "The party stormed the keep at dusk.",
                 "tags": ["battle", "victory"],
+                "audience_user_ids": [],
             }
         }
     )
@@ -119,6 +124,7 @@ class PatchChronicleEntryRequest(CampaignEntityPatchModel):
                 "advance_current_date": True,
                 "body": "Updated write-up.",
                 "tags": ["battle", "turning-point"],
+                "audience_user_ids": [],
             }
         }
     )
@@ -139,6 +145,7 @@ def _to_response(entry: ChronicleEntry) -> ChronicleEntryResponse:
         body=entry.body,
         in_world_date=build_in_world_date(entry.in_world_start_day, entry.in_world_end_day),
         restricted=entry.restricted,
+        audience_user_ids=entry.audience_user_ids,
         tags=entry.tags,
         created_at=entry.created_at,
         updated_at=entry.updated_at,
@@ -158,6 +165,7 @@ def _to_detail_response(entry: ChronicleEntry) -> ChronicleEntryDetailResponse:
         body=entry.body,
         in_world_date=build_in_world_date(entry.in_world_start_day, entry.in_world_end_day),
         restricted=entry.restricted,
+        audience_user_ids=entry.audience_user_ids,
         tags=entry.tags,
         created_at=entry.created_at,
         updated_at=entry.updated_at,
@@ -170,7 +178,7 @@ async def list_chronicle_entries(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> list[ChronicleEntryResponse]:
-    entries = await chronicle_service.list_entries(db, member.campaign_id, member.role)
+    entries = await chronicle_service.list_entries(db, member.campaign_id, member)
     return [_to_response(entry) for entry in entries]
 
 
@@ -185,9 +193,10 @@ async def create_chronicle_entry(
     body: CreateChronicleEntryRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ChronicleEntryResponse:
-    if body.restricted and member.role != MemberRole.GM:
-        raise HTTPException(status_code=403, detail="Only the GM can create a restricted chronicle entry")
     try:
+        audience_user_ids = await audience_service.prepare_create_audience(
+            db, member, restricted=body.restricted, audience_user_ids=body.audience_user_ids
+        )
         entry = await chronicle_service.create_entry(
             db,
             campaign_id=member.campaign_id,
@@ -197,10 +206,13 @@ async def create_chronicle_entry(
             body=body.body,
             author_id=user.id,
             restricted=body.restricted,
+            audience_user_ids=audience_user_ids,
             tags=body.tags,
             in_world_date=body.in_world_date,
             advance_current_date=body.advance_current_date,
         )
+    except AudienceValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     except EntrySlugConflictError:
         raise HTTPException(
             status_code=409, detail="A chronicle entry with that slug already exists in this campaign"
@@ -216,7 +228,7 @@ async def get_chronicle_entry(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ChronicleEntryDetailResponse:
-    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member.role)
+    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member)
     if entry is None:
         raise HTTPException(status_code=404, detail="Chronicle entry not found")
     return _to_detail_response(entry)
@@ -232,12 +244,18 @@ async def patch_chronicle_entry(
     body: PatchChronicleEntryRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ChronicleEntryResponse:
-    if body.restricted is not MISSING and body.restricted and member.role != MemberRole.GM:
-        raise HTTPException(status_code=403, detail="Only the GM can mark a chronicle entry as restricted")
-    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member.role, for_update=True)
+    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member, for_update=True)
     if entry is None:
         raise HTTPException(status_code=404, detail="Chronicle entry not found")
     try:
+        audience_user_ids = await audience_service.prepare_patch_audience(
+            db,
+            member,
+            restricted=body.restricted,
+            audience_user_ids=body.audience_user_ids,
+            current_restricted=entry.restricted,
+            current_audience_user_ids=entry.audience_user_ids,
+        )
         updated = await chronicle_service.update_entry(
             db,
             entry,
@@ -245,11 +263,12 @@ async def patch_chronicle_entry(
             occurred_at=body.occurred_at,
             body=body.body,
             restricted=body.restricted,
+            audience_user_ids=audience_user_ids,
             tags=body.tags,
             in_world_date=body.in_world_date,
             advance_current_date=body.advance_current_date,
         )
-    except InvalidInWorldDateError as error:
+    except (InvalidInWorldDateError, AudienceValidationError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     return _to_response(updated)
 
@@ -260,7 +279,7 @@ async def delete_chronicle_entry(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
-    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member.role, for_update=True)
+    entry = await chronicle_service.get_entry_by_slug(db, member.campaign_id, entry_slug, member, for_update=True)
     if entry is None:
         raise HTTPException(status_code=404, detail="Chronicle entry not found")
     await chronicle_service.delete_entry(db, entry)

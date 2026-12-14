@@ -72,6 +72,7 @@ async def make_character(
     character_type: CharacterType = CharacterType.PC,
     description: str | None = None,
     restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
 ) -> Character:
     if slug is None:
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
@@ -82,6 +83,7 @@ async def make_character(
         character_type=character_type,
         description=description,
         restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
     )
     db.add(character)
     await db.flush()
@@ -96,6 +98,7 @@ async def make_item(
     slug: str | None = None,
     description: str | None = None,
     restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
 ) -> Item:
     if slug is None:
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
@@ -105,6 +108,7 @@ async def make_item(
         name=name,
         description=description,
         restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
     )
     db.add(item)
     await db.flush()
@@ -121,6 +125,7 @@ async def make_chronicle_entry(
     body: str | None = None,
     author_id: uuid.UUID | None = None,
     restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
 ) -> ChronicleEntry:
     if slug is None:
         slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
@@ -134,6 +139,7 @@ async def make_chronicle_entry(
         body=body,
         author_id=author_id,
         restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
     )
     db.add(entry)
     await db.flush()
@@ -148,6 +154,7 @@ async def make_location(
     slug: str | None = None,
     description: str | None = None,
     restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
 ) -> Location:
     if slug is None:
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
@@ -157,6 +164,7 @@ async def make_location(
         name=name,
         description=description,
         restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
     )
     db.add(location)
     await db.flush()
@@ -262,6 +270,7 @@ def build_character(
     character_type: CharacterType = CharacterType.PC,
     description: str | None = None,
     restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
     image_key: str | None = None,
     tags: list[str] | None = None,
 ) -> Character:
@@ -276,8 +285,9 @@ def build_character(
         character_type=character_type,
         description=description,
         restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
         image_key=image_key,
-        tags=tags if tags is not None else [],
+        tags=tags or [],
         created_at=now,
         updated_at=now,
     )
@@ -290,6 +300,7 @@ def build_item(
     slug: str | None = None,
     description: str | None = None,
     restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
     image_key: str | None = None,
     tags: list[str] | None = None,
 ) -> Item:
@@ -303,8 +314,9 @@ def build_item(
         name=name,
         description=description,
         restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
         image_key=image_key,
-        tags=tags if tags is not None else [],
+        tags=tags or [],
         created_at=now,
         updated_at=now,
     )
@@ -317,6 +329,7 @@ def build_location(
     slug: str | None = None,
     description: str | None = None,
     restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
     image_key: str | None = None,
     tags: list[str] | None = None,
 ) -> Location:
@@ -330,8 +343,9 @@ def build_location(
         name=name,
         description=description,
         restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
         image_key=image_key,
-        tags=tags if tags is not None else [],
+        tags=tags or [],
         created_at=now,
         updated_at=now,
     )
@@ -347,6 +361,7 @@ def build_chronicle_entry(
     author_id: uuid.UUID | None = None,
     author: User | None = None,
     restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
     tags: list[str] | None = None,
 ) -> ChronicleEntry:
     if slug is None:
@@ -364,7 +379,8 @@ def build_chronicle_entry(
         author_id=author_id,
         author=author,
         restricted=restricted,
-        tags=tags if tags is not None else [],
+        audience_user_ids=audience_user_ids or [],
+        tags=tags or [],
         created_at=now,
         updated_at=now,
     )

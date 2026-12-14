@@ -7,12 +7,10 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { ItemResponse } from "@/api/generated";
 import { createItem, deleteItemImage, patchItem, uploadItemImage } from "@/api/generated";
-import {
-  getCampaignOptions,
-  getItemQueryKey,
-  listCampaignTagsOptions,
-  listItemsQueryKey,
-} from "@/api/generated/@tanstack/react-query.gen";
+import { getItemQueryKey, listCampaignTagsOptions, listItemsQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import { AudienceField } from "@/components/audience/audience-field";
+import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit";
+import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
 import { EntityImageField } from "@/components/image/entity-image-field";
 import { PageContainer } from "@/components/layout/page-container";
 import { MarkdownEditor } from "@/components/markdown/markdown-editor";
@@ -21,7 +19,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
 import { cn, getErrorMessage } from "@/lib/utils";
 
@@ -45,14 +42,15 @@ const editorSchema = z.object({
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Slug must be lowercase letters, numbers, and hyphens")
     .refine((value) => value !== "new", '"new" is a reserved slug'),
   description: z.string(),
-  access: z.enum(["everyone", "gm_only"]),
+  restricted: z.boolean(),
+  audienceUserIds: z.array(z.string()),
   tags: z.array(z.string()),
 });
 
 type EditorFormValues = z.infer<typeof editorSchema>;
 
 function createDefaultValues(): EditorFormValues {
-  return { name: "", slug: "", description: "", access: "everyone", tags: [] };
+  return { name: "", slug: "", description: "", restricted: false, audienceUserIds: [], tags: [] };
 }
 
 function editDefaultValues(item: ItemResponse): EditorFormValues {
@@ -60,7 +58,8 @@ function editDefaultValues(item: ItemResponse): EditorFormValues {
     name: item.name,
     slug: item.slug,
     description: item.description ?? "",
-    access: item.restricted ? "gm_only" : "everyone",
+    restricted: item.restricted,
+    audienceUserIds: item.audience_user_ids,
     tags: item.tags,
   };
 }
@@ -73,9 +72,8 @@ export function ItemPageEditor(props: ItemPageEditorProps) {
   const [slugEdited, setSlugEdited] = useState(false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   const [imageRemoved, setImageRemoved] = useState(false);
-  const { data: campaign } = useSuspenseQuery(getCampaignOptions({ path: { slug: campaignSlug } }));
+  const { requiredUserId } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
-  const isGm = campaign.role === "gm";
 
   const defaultValues = useMemo(() => (item ? editDefaultValues(item) : createDefaultValues()), [item]);
 
@@ -101,7 +99,8 @@ export function ItemPageEditor(props: ItemPageEditorProps) {
               body: {
                 name: values.name.trim(),
                 description: values.description.trim() || null,
-                restricted: values.access === "gm_only",
+                restricted: values.restricted,
+                audience_user_ids: audienceUserIdsForSubmit(values, requiredUserId),
                 tags: values.tags,
               },
               throwOnError: true,
@@ -114,7 +113,8 @@ export function ItemPageEditor(props: ItemPageEditorProps) {
                 name: values.name.trim(),
                 slug: values.slug.trim(),
                 description: values.description.trim() || undefined,
-                restricted: values.access === "gm_only",
+                restricted: values.restricted,
+                audience_user_ids: audienceUserIdsForSubmit(values, requiredUserId),
                 tags: values.tags,
               },
               throwOnError: true,
@@ -245,29 +245,7 @@ export function ItemPageEditor(props: ItemPageEditorProps) {
                     </FormItem>
                   )}
                 />
-                {isGm && (
-                  <FormField
-                    control={form.control}
-                    name="access"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Access</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="everyone">Everyone</SelectItem>
-                            <SelectItem value="gm_only">GM Only</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
+                <AudienceField campaignSlug={campaignSlug} />
               </div>
 
               <FormField

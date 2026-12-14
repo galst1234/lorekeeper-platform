@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.models import Character, CharacterType, MemberRole
+from api.models import CampaignMember, Character, CharacterType
 from api.services.common.visibility import apply_visibility_filter
 from api.storage import ImageStorage
 
@@ -31,13 +31,13 @@ def _is_slug_conflict(exc: BaseException) -> bool:
 async def list_characters(
     db: AsyncSession,
     campaign_id: uuid.UUID,
-    requester_role: MemberRole,
+    requester: CampaignMember,
     character_type: CharacterType | None = None,
 ) -> list[Character]:
     query = select(Character).where(Character.campaign_id == campaign_id).order_by(Character.name.asc())
     if character_type is not None:
         query = query.where(Character.character_type == character_type)
-    query = apply_visibility_filter(query, Character, requester_role)
+    query = apply_visibility_filter(query, Character, requester)
     return list(await db.scalars(query))
 
 
@@ -50,6 +50,7 @@ async def create_character(
     description: str | None,
     restricted: bool = False,
     tags: list[str] | None = None,
+    audience_user_ids: list[uuid.UUID] | None = None,
 ) -> Character:
     character = Character(
         campaign_id=campaign_id,
@@ -58,7 +59,8 @@ async def create_character(
         character_type=character_type,
         description=description,
         restricted=restricted,
-        tags=tags if tags is not None else [],
+        audience_user_ids=audience_user_ids or [],
+        tags=tags or [],
     )
     try:
         db.add(character)
@@ -77,7 +79,7 @@ async def get_character_by_slug(
     db: AsyncSession,
     campaign_id: uuid.UUID,
     character_slug: str,
-    requester_role: MemberRole,
+    requester: CampaignMember,
     *,
     for_update: bool = False,
 ) -> Character | None:
@@ -85,7 +87,7 @@ async def get_character_by_slug(
         Character.campaign_id == campaign_id,
         Character.slug == character_slug,
     )
-    query = apply_visibility_filter(query, Character, requester_role)
+    query = apply_visibility_filter(query, Character, requester)
     if for_update:
         query = query.with_for_update()
     return await db.scalar(query)
@@ -99,6 +101,7 @@ async def update_character(
     character_type: CharacterType | MISSING = MISSING,
     description: str | MISSING | None = MISSING,
     restricted: bool | MISSING = MISSING,
+    audience_user_ids: list[uuid.UUID] | MISSING = MISSING,
     tags: list[str] | MISSING = MISSING,
 ) -> Character:
     if name is not MISSING:
@@ -109,6 +112,8 @@ async def update_character(
         character.description = description
     if restricted is not MISSING:
         character.restricted = restricted
+    if audience_user_ids is not MISSING:
+        character.audience_user_ids = audience_user_ids
     if tags is not MISSING:
         character.tags = tags
     await db.commit()

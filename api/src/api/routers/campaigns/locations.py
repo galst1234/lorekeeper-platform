@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.config import settings
 from api.database import get_db
-from api.models import CampaignMember, Location, MemberRole
+from api.models import CampaignMember, Location
 from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_IMAGE, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.routers.common.campaign_entity import (
@@ -15,6 +15,8 @@ from api.routers.common.campaign_entity import (
     CampaignEntityResponse,
 )
 from api.services import locations as location_service
+from api.services.common import audience as audience_service
+from api.services.common.audience import AudienceValidationError
 from api.services.locations import LocationSlugConflictError
 from api.storage import ALLOWED_IMAGE_CONTENT_TYPES, ImageStorage, get_image_storage
 
@@ -33,6 +35,7 @@ class LocationResponse(CampaignEntityResponse):
                 "description": "A cozy inn on the edge of the Whisperwood.",
                 "restricted": False,
                 "tags": ["tavern", "safe-haven"],
+                "audience_user_ids": [],
                 "image_url": "/media/6b1f0c2d-2c8f-4d3a-8a1e-1a2b3c4d5e6f.png",
                 "created_at": "2024-01-15T10:00:00Z",
                 "updated_at": "2024-01-15T10:00:00Z",
@@ -53,6 +56,7 @@ class CreateLocationRequest(CampaignEntityCreateModel):
                 "name": "Moonlit Tavern",
                 "description": "A cozy inn on the edge of the Whisperwood.",
                 "tags": ["tavern", "safe-haven"],
+                "audience_user_ids": [],
             }
         }
     )
@@ -68,6 +72,7 @@ class PatchLocationRequest(CampaignEntityPatchModel):
                 "name": "Moonlit Tavern, Rebuilt",
                 "description": "Rebuilt after the fire.",
                 "tags": ["tavern", "safe-haven"],
+                "audience_user_ids": [],
             }
         }
     )
@@ -83,6 +88,7 @@ def _to_response(location: Location, image_storage: ImageStorage) -> LocationRes
         name=location.name,
         description=location.description,
         restricted=location.restricted,
+        audience_user_ids=location.audience_user_ids,
         tags=location.tags,
         image_url=image_storage.url_for(location.image_key) if location.image_key else None,
         created_at=location.created_at,
@@ -96,7 +102,7 @@ async def list_locations(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> list[LocationResponse]:
-    locations = await location_service.list_locations(db, member.campaign_id, member.role)
+    locations = await location_service.list_locations(db, member.campaign_id, member)
     return [_to_response(location, image_storage) for location in locations]
 
 
@@ -107,9 +113,10 @@ async def create_location(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> LocationResponse:
-    if body.restricted and member.role != MemberRole.GM:
-        raise HTTPException(status_code=403, detail="Only the GM can create a restricted location")
     try:
+        audience_user_ids = await audience_service.prepare_create_audience(
+            db, member, restricted=body.restricted, audience_user_ids=body.audience_user_ids
+        )
         location = await location_service.create_location(
             db,
             campaign_id=member.campaign_id,
@@ -117,8 +124,11 @@ async def create_location(
             name=body.name,
             description=body.description,
             restricted=body.restricted,
+            audience_user_ids=audience_user_ids,
             tags=body.tags,
         )
+    except AudienceValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     except LocationSlugConflictError:
         raise HTTPException(
             status_code=409,
@@ -134,7 +144,7 @@ async def get_location(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> LocationResponse:
-    location = await location_service.get_location_by_slug(db, member.campaign_id, location_slug, member.role)
+    location = await location_service.get_location_by_slug(db, member.campaign_id, location_slug, member)
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")
     return _to_response(location, image_storage)
@@ -148,21 +158,31 @@ async def patch_location(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> LocationResponse:
-    if body.restricted is not MISSING and body.restricted and member.role != MemberRole.GM:
-        raise HTTPException(status_code=403, detail="Only the GM can mark a location as restricted")
     location = await location_service.get_location_by_slug(
-        db, member.campaign_id, location_slug, member.role, for_update=True
+        db, member.campaign_id, location_slug, member, for_update=True
     )
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")
-    updated = await location_service.update_location(
-        db,
-        location,
-        name=body.name,
-        description=body.description,
-        restricted=body.restricted,
-        tags=body.tags,
-    )
+    try:
+        audience_user_ids = await audience_service.prepare_patch_audience(
+            db,
+            member,
+            restricted=body.restricted,
+            audience_user_ids=body.audience_user_ids,
+            current_restricted=location.restricted,
+            current_audience_user_ids=location.audience_user_ids,
+        )
+        updated = await location_service.update_location(
+            db,
+            location,
+            name=body.name,
+            description=body.description,
+            restricted=body.restricted,
+            audience_user_ids=audience_user_ids,
+            tags=body.tags,
+        )
+    except AudienceValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     return _to_response(updated, image_storage)
 
 
@@ -174,7 +194,7 @@ async def delete_location(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> None:
     location = await location_service.get_location_by_slug(
-        db, member.campaign_id, location_slug, member.role, for_update=True
+        db, member.campaign_id, location_slug, member, for_update=True
     )
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")
@@ -190,7 +210,7 @@ async def upload_location_image(
     file: Annotated[UploadFile, File()],
 ) -> LocationResponse:
     location = await location_service.get_location_by_slug(
-        db, member.campaign_id, location_slug, member.role, for_update=True
+        db, member.campaign_id, location_slug, member, for_update=True
     )
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")
@@ -216,7 +236,7 @@ async def delete_location_image(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> None:
     location = await location_service.get_location_by_slug(
-        db, member.campaign_id, location_slug, member.role, for_update=True
+        db, member.campaign_id, location_slug, member, for_update=True
     )
     if location is None:
         raise HTTPException(status_code=404, detail="Location not found")

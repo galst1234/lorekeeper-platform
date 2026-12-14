@@ -2,7 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.models import MemberRole
 from api.services import items as item_service
-from tests.helpers import make_campaign, make_user
+from tests.helpers import build_member, make_campaign, make_user
 
 # --- tags ---
 
@@ -18,7 +18,7 @@ async def test_create_item_persists_tags(db: AsyncSession) -> None:
         description=None,
         tags=["magic", "relic", "weapon"],
     )
-    reloaded = await item_service.get_item_by_slug(db, campaign.id, "sunblade", MemberRole.GM)
+    reloaded = await item_service.get_item_by_slug(db, campaign.id, "sunblade", build_member(role=MemberRole.GM))
     assert reloaded is not None
     assert reloaded.tags == ["magic", "relic", "weapon"]
 
@@ -30,7 +30,7 @@ async def test_update_item_replaces_tags(db: AsyncSession) -> None:
         db, campaign_id=campaign.id, slug="sunblade", name="Sunblade", description=None, tags=["magic"]
     )
     await item_service.update_item(db, item, tags=["holy", "sword"])
-    reloaded = await item_service.get_item_by_slug(db, campaign.id, "sunblade", MemberRole.GM)
+    reloaded = await item_service.get_item_by_slug(db, campaign.id, "sunblade", build_member(role=MemberRole.GM))
     assert reloaded is not None
     assert reloaded.tags == ["holy", "sword"]
 
@@ -42,6 +42,6 @@ async def test_update_item_omitting_tags_leaves_them(db: AsyncSession) -> None:
         db, campaign_id=campaign.id, slug="sunblade", name="Sunblade", description=None, tags=["magic"]
     )
     await item_service.update_item(db, item, name="Sunblade Reforged")
-    reloaded = await item_service.get_item_by_slug(db, campaign.id, "sunblade", MemberRole.GM)
+    reloaded = await item_service.get_item_by_slug(db, campaign.id, "sunblade", build_member(role=MemberRole.GM))
     assert reloaded is not None
     assert reloaded.tags == ["magic"]

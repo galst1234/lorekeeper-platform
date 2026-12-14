@@ -8,11 +8,13 @@ import { calendarEntriesQueryKey, calendarQueryOptions } from "@/api/calendar";
 import type { ChronicleEntryDetailResponse } from "@/api/generated";
 import { createChronicleEntry, patchChronicleEntry } from "@/api/generated";
 import {
-  getCampaignOptions,
   getChronicleEntryQueryKey,
   listCampaignTagsOptions,
   listChronicleEntriesQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
+import { AudienceField } from "@/components/audience/audience-field";
+import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit";
+import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
 import { CalendarLoadError } from "@/components/calendar/calendar-load-error";
 import { ChronicleInWorldDateFields } from "@/components/chronicle/chronicle-in-world-date-fields";
 import { PageContainer } from "@/components/layout/page-container";
@@ -21,7 +23,6 @@ import { Button } from "@/components/ui/button";
 import { DateTimePicker } from "@/components/ui/datetime-picker";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
 import { datetimeLocalToIso, toDatetimeLocalValue } from "@/lib/datetime";
 import { getErrorMessage } from "@/lib/utils";
@@ -55,7 +56,8 @@ const editorSchema = z
       .refine((value) => value !== "new", '"new" is a reserved slug'),
     occurredAt: z.string().min(1, "Session date is required"),
     body: z.string(),
-    access: z.enum(["everyone", "gm_only"]),
+    restricted: z.boolean(),
+    audienceUserIds: z.array(z.string()),
     tags: z.array(z.string()),
     startDay: z.number().int().nullable(),
     endDay: z.number().int().nullable(),
@@ -74,7 +76,8 @@ function createDefaultValues(): EditorFormValues {
     slug: "",
     occurredAt: toDatetimeLocalValue(new Date()),
     body: "",
-    access: "everyone",
+    restricted: false,
+    audienceUserIds: [],
     tags: [],
     startDay: null,
     endDay: null,
@@ -88,7 +91,8 @@ function editDefaultValues(entry: ChronicleEntryDetailResponse): EditorFormValue
     slug: entry.slug,
     occurredAt: toDatetimeLocalValue(new Date(entry.occurred_at)),
     body: entry.body ?? "",
-    access: entry.restricted ? "gm_only" : "everyone",
+    restricted: entry.restricted,
+    audienceUserIds: entry.audience_user_ids,
     tags: entry.tags,
     startDay: entry.in_world_date?.start_day ?? null,
     endDay:
@@ -105,9 +109,8 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [slugEdited, setSlugEdited] = useState(false);
-  const { data: campaign } = useSuspenseQuery(getCampaignOptions({ path: { slug: campaignSlug } }));
+  const { requiredUserId } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
-  const isGm = campaign.role === "gm";
   const {
     data: calendar,
     isError: calendarError,
@@ -181,7 +184,8 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
             title: values.title.trim(),
             occurred_at: datetimeLocalToIso(values.occurredAt),
             body: values.body.trim() || null,
-            restricted: values.access === "gm_only",
+            restricted: values.restricted,
+            audience_user_ids: audienceUserIdsForSubmit(values, requiredUserId),
             tags: values.tags,
             in_world_date: inWorldDate,
             advance_current_date: advanceCurrentDate,
@@ -198,7 +202,8 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
           slug: values.slug.trim(),
           occurred_at: datetimeLocalToIso(values.occurredAt),
           body: values.body.trim() || undefined,
-          restricted: values.access === "gm_only",
+          restricted: values.restricted,
+          audience_user_ids: audienceUserIdsForSubmit(values, requiredUserId),
           tags: values.tags,
           in_world_date: inWorldDate,
           advance_current_date: advanceCurrentDate,
@@ -307,29 +312,7 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
                 </FormItem>
               )}
             />
-            {isGm && (
-              <FormField
-                control={form.control}
-                name="access"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Access</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="everyone">Everyone</SelectItem>
-                        <SelectItem value="gm_only">GM Only</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            <AudienceField campaignSlug={campaignSlug} />
           </div>
 
           {!isEditing && (

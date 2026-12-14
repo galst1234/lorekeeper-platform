@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from api.models import ChronicleEntry, MemberRole
+from api.models import CampaignMember, ChronicleEntry
 from api.services import calendars as calendar_service
 from api.services.calendars.definition import CalendarDefinition
 from api.services.calendars.resolution import supported_day_range
@@ -65,20 +65,20 @@ def _is_slug_conflict(exc: BaseException) -> bool:
     )
 
 
-async def list_entries(db: AsyncSession, campaign_id: uuid.UUID, requester_role: MemberRole) -> list[ChronicleEntry]:
+async def list_entries(db: AsyncSession, campaign_id: uuid.UUID, requester: CampaignMember) -> list[ChronicleEntry]:
     query = (
         select(ChronicleEntry)
         .where(ChronicleEntry.campaign_id == campaign_id)
         .order_by(ChronicleEntry.occurred_at.desc())
     )
-    query = apply_visibility_filter(query, ChronicleEntry, requester_role)
+    query = apply_visibility_filter(query, ChronicleEntry, requester)
     return list(await db.scalars(query))
 
 
 async def list_entries_in_day_range(
     db: AsyncSession,
     campaign_id: uuid.UUID,
-    requester_role: MemberRole,
+    requester: CampaignMember,
     start_day: int,
     end_day: int,
 ) -> list[ChronicleEntry]:
@@ -91,7 +91,7 @@ async def list_entries_in_day_range(
         )
         .order_by(ChronicleEntry.in_world_start_day, ChronicleEntry.occurred_at)
     )
-    query = apply_visibility_filter(query, ChronicleEntry, requester_role)
+    query = apply_visibility_filter(query, ChronicleEntry, requester)
     return list(await db.scalars(query))
 
 
@@ -107,6 +107,7 @@ async def create_entry(
     tags: list[str] | None = None,
     in_world_date: InWorldDate | None = None,
     advance_current_date: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
 ) -> ChronicleEntry:
     entry = ChronicleEntry(
         campaign_id=campaign_id,
@@ -116,7 +117,8 @@ async def create_entry(
         body=body,
         author_id=author_id,
         restricted=restricted,
-        tags=tags if tags is not None else [],
+        audience_user_ids=audience_user_ids or [],
+        tags=tags or [],
     )
     try:
         await _apply_in_world_date(db, entry, in_world_date, advance_current_date)
@@ -136,7 +138,7 @@ async def get_entry_by_slug(
     db: AsyncSession,
     campaign_id: uuid.UUID,
     entry_slug: str,
-    requester_role: MemberRole,
+    requester: CampaignMember,
     *,
     for_update: bool = False,
 ) -> ChronicleEntry | None:
@@ -149,7 +151,7 @@ async def get_entry_by_slug(
         )
         .execution_options(populate_existing=True)
     )
-    query = apply_visibility_filter(query, ChronicleEntry, requester_role)
+    query = apply_visibility_filter(query, ChronicleEntry, requester)
     if for_update:
         query = query.with_for_update()
     return await db.scalar(query)
@@ -163,6 +165,7 @@ async def update_entry(
     occurred_at: datetime | MISSING = MISSING,
     body: str | MISSING | None = MISSING,
     restricted: bool | MISSING = MISSING,
+    audience_user_ids: list[uuid.UUID] | MISSING = MISSING,
     tags: list[str] | MISSING = MISSING,
     in_world_date: InWorldDate | MISSING | None = MISSING,
     advance_current_date: bool = False,
@@ -176,6 +179,8 @@ async def update_entry(
         entry.body = body
     if restricted is not MISSING:
         entry.restricted = restricted
+    if audience_user_ids is not MISSING:
+        entry.audience_user_ids = audience_user_ids
     if tags is not MISSING:
         entry.tags = tags
     await db.commit()

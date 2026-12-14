@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.config import settings
 from api.database import get_db
-from api.models import CampaignMember, Character, CharacterType, MemberRole
+from api.models import CampaignMember, Character, CharacterType
 from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_IMAGE, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.routers.common.campaign_entity import (
@@ -16,6 +16,8 @@ from api.routers.common.campaign_entity import (
 )
 from api.services import characters as character_service
 from api.services.characters import CharacterSlugConflictError
+from api.services.common import audience as audience_service
+from api.services.common.audience import AudienceValidationError
 from api.storage import ALLOWED_IMAGE_CONTENT_TYPES, ImageStorage, get_image_storage
 
 router = APIRouter(prefix="/characters", tags=["Characters"])
@@ -34,6 +36,7 @@ class CharacterResponse(CampaignEntityResponse):
                 "description": "A wise elven druid from the Emerald Enclave.",
                 "restricted": False,
                 "tags": ["ally", "spellcaster"],
+                "audience_user_ids": [],
                 "image_url": "/media/3f9c1e2a-3b7e-4a2e-9b1a-9d6a2b0e5c11.jpg",
                 "created_at": "2024-01-15T10:00:00Z",
                 "updated_at": "2024-01-15T10:00:00Z",
@@ -56,6 +59,7 @@ class CreateCharacterRequest(CampaignEntityCreateModel):
                 "character_type": "pc",
                 "description": "A wise elven druid from the Emerald Enclave.",
                 "tags": ["ally", "spellcaster"],
+                "audience_user_ids": [],
             }
         }
     )
@@ -73,6 +77,7 @@ class PatchCharacterRequest(CampaignEntityPatchModel):
                 "character_type": "pc",
                 "description": "Updated description.",
                 "tags": ["ally", "spellcaster"],
+                "audience_user_ids": [],
             }
         }
     )
@@ -90,6 +95,7 @@ def _to_response(character: Character, image_storage: ImageStorage) -> Character
         character_type=character.character_type,
         description=character.description,
         restricted=character.restricted,
+        audience_user_ids=character.audience_user_ids,
         tags=character.tags,
         image_url=image_storage.url_for(character.image_key) if character.image_key else None,
         created_at=character.created_at,
@@ -104,7 +110,7 @@ async def list_characters(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
     character_type: CharacterType | None = None,
 ) -> list[CharacterResponse]:
-    characters = await character_service.list_characters(db, member.campaign_id, member.role, character_type)
+    characters = await character_service.list_characters(db, member.campaign_id, member, character_type)
     return [_to_response(character, image_storage) for character in characters]
 
 
@@ -115,9 +121,10 @@ async def create_character(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> CharacterResponse:
-    if body.restricted and member.role != MemberRole.GM:
-        raise HTTPException(status_code=403, detail="Only the GM can create a restricted character")
     try:
+        audience_user_ids = await audience_service.prepare_create_audience(
+            db, member, restricted=body.restricted, audience_user_ids=body.audience_user_ids
+        )
         character = await character_service.create_character(
             db,
             campaign_id=member.campaign_id,
@@ -126,8 +133,11 @@ async def create_character(
             character_type=body.character_type,
             description=body.description,
             restricted=body.restricted,
+            audience_user_ids=audience_user_ids,
             tags=body.tags,
         )
+    except AudienceValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     except CharacterSlugConflictError:
         raise HTTPException(
             status_code=409, detail="A character with that slug already exists in this campaign"
@@ -142,7 +152,7 @@ async def get_character(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> CharacterResponse:
-    character = await character_service.get_character_by_slug(db, member.campaign_id, character_slug, member.role)
+    character = await character_service.get_character_by_slug(db, member.campaign_id, character_slug, member)
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")
     return _to_response(character, image_storage)
@@ -156,22 +166,32 @@ async def patch_character(
     db: Annotated[AsyncSession, Depends(get_db)],
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> CharacterResponse:
-    if body.restricted is not MISSING and body.restricted and member.role != MemberRole.GM:
-        raise HTTPException(status_code=403, detail="Only the GM can mark a character as restricted")
     character = await character_service.get_character_by_slug(
-        db, member.campaign_id, character_slug, member.role, for_update=True
+        db, member.campaign_id, character_slug, member, for_update=True
     )
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")
-    updated = await character_service.update_character(
-        db,
-        character,
-        name=body.name,
-        character_type=body.character_type,
-        description=body.description,
-        restricted=body.restricted,
-        tags=body.tags,
-    )
+    try:
+        audience_user_ids = await audience_service.prepare_patch_audience(
+            db,
+            member,
+            restricted=body.restricted,
+            audience_user_ids=body.audience_user_ids,
+            current_restricted=character.restricted,
+            current_audience_user_ids=character.audience_user_ids,
+        )
+        updated = await character_service.update_character(
+            db,
+            character,
+            name=body.name,
+            character_type=body.character_type,
+            description=body.description,
+            restricted=body.restricted,
+            audience_user_ids=audience_user_ids,
+            tags=body.tags,
+        )
+    except AudienceValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     return _to_response(updated, image_storage)
 
 
@@ -183,7 +203,7 @@ async def delete_character(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> None:
     character = await character_service.get_character_by_slug(
-        db, member.campaign_id, character_slug, member.role, for_update=True
+        db, member.campaign_id, character_slug, member, for_update=True
     )
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")
@@ -199,7 +219,7 @@ async def upload_character_image(
     file: Annotated[UploadFile, File()],
 ) -> CharacterResponse:
     character = await character_service.get_character_by_slug(
-        db, member.campaign_id, character_slug, member.role, for_update=True
+        db, member.campaign_id, character_slug, member, for_update=True
     )
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")
@@ -225,7 +245,7 @@ async def delete_character_image(
     image_storage: Annotated[ImageStorage, Depends(get_image_storage)],
 ) -> None:
     character = await character_service.get_character_by_slug(
-        db, member.campaign_id, character_slug, member.role, for_update=True
+        db, member.campaign_id, character_slug, member, for_update=True
     )
     if character is None:
         raise HTTPException(status_code=404, detail="Character not found")

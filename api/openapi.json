@@ -2927,6 +2927,14 @@
             "type": "boolean",
             "title": "Restricted"
           },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -2979,6 +2987,7 @@
           "id",
           "slug",
           "restricted",
+          "audience_user_ids",
           "tags",
           "created_at",
           "updated_at",
@@ -2989,6 +2998,7 @@
         ],
         "title": "CharacterResponse",
         "example": {
+          "audience_user_ids": [],
           "character_type": "pc",
           "created_at": "2024-01-15T10:00:00Z",
           "description": "A wise elven druid from the Emerald Enclave.",
@@ -3026,6 +3036,14 @@
           "restricted": {
             "type": "boolean",
             "title": "Restricted"
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
           },
           "tags": {
             "items": {
@@ -3090,6 +3108,7 @@
           "id",
           "slug",
           "restricted",
+          "audience_user_ids",
           "tags",
           "created_at",
           "updated_at",
@@ -3101,6 +3120,7 @@
         ],
         "title": "ChronicleEntryDetailResponse",
         "example": {
+          "audience_user_ids": [],
           "author": {
             "display_name": "The Dungeon Master",
             "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
@@ -3137,6 +3157,14 @@
           "restricted": {
             "type": "boolean",
             "title": "Restricted"
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
           },
           "tags": {
             "items": {
@@ -3191,6 +3219,7 @@
           "id",
           "slug",
           "restricted",
+          "audience_user_ids",
           "tags",
           "created_at",
           "updated_at",
@@ -3201,6 +3230,7 @@
         ],
         "title": "ChronicleEntryResponse",
         "example": {
+          "audience_user_ids": [],
           "body": "The party stormed the keep at dusk.",
           "created_at": "2024-01-16T02:30:00Z",
           "id": "a4c2b1d0-e3f5-4789-abcd-ef0123456789",
@@ -3278,6 +3308,14 @@
             "title": "Restricted",
             "default": false
           },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -3306,6 +3344,7 @@
         ],
         "title": "CreateCharacterRequest",
         "example": {
+          "audience_user_ids": [],
           "character_type": "pc",
           "description": "A wise elven druid from the Emerald Enclave.",
           "name": "Elara Moonwhisper",
@@ -3336,6 +3375,14 @@
             "type": "boolean",
             "title": "Restricted",
             "default": false
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
           },
           "title": {
             "type": "string",
@@ -3383,6 +3430,7 @@
         "title": "CreateChronicleEntryRequest",
         "example": {
           "advance_current_date": true,
+          "audience_user_ids": [],
           "body": "The party stormed the keep at dusk.",
           "in_world_date": {
             "end_day": 12347,
@@ -3418,6 +3466,14 @@
             "title": "Restricted",
             "default": false
           },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -3442,6 +3498,7 @@
         ],
         "title": "CreateItemRequest",
         "example": {
+          "audience_user_ids": [],
           "description": "A radiant longsword that glows in the presence of undead.",
           "name": "Sunblade",
           "slug": "sunblade",
@@ -3472,6 +3529,14 @@
             "title": "Restricted",
             "default": false
           },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -3496,6 +3561,7 @@
         ],
         "title": "CreateLocationRequest",
         "example": {
+          "audience_user_ids": [],
           "description": "A cozy inn on the edge of the Whisperwood.",
           "name": "Moonlit Tavern",
           "slug": "moonlit-tavern",
@@ -3577,6 +3643,14 @@
             "type": "boolean",
             "title": "Restricted"
           },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -3626,6 +3700,7 @@
           "id",
           "slug",
           "restricted",
+          "audience_user_ids",
           "tags",
           "created_at",
           "updated_at",
@@ -3635,6 +3710,7 @@
         ],
         "title": "ItemResponse",
         "example": {
+          "audience_user_ids": [],
           "created_at": "2024-01-15T10:00:00Z",
           "description": "A radiant longsword that glows in the presence of undead.",
           "id": "b5d3c2e1-f406-489a-bcde-f01234567890",
@@ -3713,6 +3789,14 @@
             "type": "boolean",
             "title": "Restricted"
           },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -3762,6 +3846,7 @@
           "id",
           "slug",
           "restricted",
+          "audience_user_ids",
           "tags",
           "created_at",
           "updated_at",
@@ -3771,6 +3856,7 @@
         ],
         "title": "LocationResponse",
         "example": {
+          "audience_user_ids": [],
           "created_at": "2024-01-15T10:00:00Z",
           "description": "A cozy inn on the edge of the Whisperwood.",
           "id": "a4c2b1d0-e3f5-4789-abcd-ef0123456789",
@@ -3918,6 +4004,14 @@
             "type": "boolean",
             "title": "Restricted"
           },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -3941,6 +4035,7 @@
         "type": "object",
         "title": "PatchCharacterRequest",
         "example": {
+          "audience_user_ids": [],
           "character_type": "pc",
           "description": "Updated description.",
           "name": "Elara of the Enclave",
@@ -3962,6 +4057,14 @@
           "restricted": {
             "type": "boolean",
             "title": "Restricted"
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
           },
           "title": {
             "type": "string",
@@ -4004,6 +4107,7 @@
         "title": "PatchChronicleEntryRequest",
         "example": {
           "advance_current_date": true,
+          "audience_user_ids": [],
           "body": "Updated write-up.",
           "in_world_date": {
             "end_day": 12348,
@@ -4029,6 +4133,14 @@
             "type": "boolean",
             "title": "Restricted"
           },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -4049,6 +4161,7 @@
         "type": "object",
         "title": "PatchItemRequest",
         "example": {
+          "audience_user_ids": [],
           "description": "Updated description.",
           "name": "Sunblade, Reforged",
           "tags": [
@@ -4070,6 +4183,14 @@
             "type": "boolean",
             "title": "Restricted"
           },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -4090,6 +4211,7 @@
         "type": "object",
         "title": "PatchLocationRequest",
         "example": {
+          "audience_user_ids": [],
           "description": "Rebuilt after the fire.",
           "name": "Moonlit Tavern, Rebuilt",
           "tags": [
@@ -4208,6 +4330,14 @@
             "title": "Restricted",
             "type": "boolean"
           },
+          "audience_user_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Audience User Ids",
+            "type": "array"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -4230,6 +4360,7 @@
           "id",
           "slug",
           "restricted",
+          "audience_user_ids",
           "tags",
           "created_at",
           "updated_at"
@@ -4257,6 +4388,14 @@
             "default": false,
             "title": "Restricted",
             "type": "boolean"
+          },
+          "audience_user_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Audience User Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -4277,6 +4416,14 @@
           "restricted": {
             "title": "Restricted",
             "type": "boolean"
+          },
+          "audience_user_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Audience User Ids",
+            "type": "array"
           }
         },
         "title": "CampaignEntityPatchModel",

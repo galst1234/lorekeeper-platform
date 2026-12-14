@@ -12,12 +12,21 @@ from api.auth import get_current_user
 from api.models import Campaign, CampaignMember, MemberRole, User
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.services.chronicle import EntrySlugConflictError, InvalidInWorldDateError
+from api.services.common.audience import AudienceValidationError
 from api.services.common.in_world_date import InWorldDate
 from tests.helpers import build_campaign, build_chronicle_entry, build_member, build_user
 
 
-def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> None:
-    inner_app.dependency_overrides[require_campaign_member] = lambda: build_member(campaign_id=campaign.id, role=role)
+@pytest.fixture(autouse=True)
+def mock_audience_services(mocker: MockerFixture) -> None:
+    mocker.patch("api.services.common.audience.prepare_create_audience", return_value=[])
+    mocker.patch("api.services.common.audience.prepare_patch_audience", return_value=[])
+
+
+def _allow_member(inner_app: FastAPI, campaign: Campaign, *, role: MemberRole = MemberRole.GM) -> CampaignMember:
+    member = build_member(campaign_id=campaign.id, role=role)
+    inner_app.dependency_overrides[require_campaign_member] = lambda: member
+    return member
 
 
 def _forbid_member(inner_app: FastAPI) -> None:
@@ -85,7 +94,7 @@ async def test_in_world_date_write_delegates_for_player(
     if isinstance(date_payload, dict):
         entry.in_world_start_day = -3
         entry.in_world_end_day = 5
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     _authenticate(inner_app, user)
     mock_create = mocker.patch("api.services.chronicle.create_entry", return_value=entry)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
@@ -117,13 +126,14 @@ async def test_in_world_date_write_delegates_for_player(
             body=None,
             author_id=user.id,
             restricted=False,
+            audience_user_ids=[],
             tags=[],
             in_world_date=expected_date,
             advance_current_date=True,
         )
         mock_update.assert_not_called()
     else:
-        mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.PLAYER, for_update=True)
+        mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, member, for_update=True)
         mock_update.assert_awaited_once_with(
             ANY,
             entry,
@@ -131,6 +141,7 @@ async def test_in_world_date_write_delegates_for_player(
             occurred_at=_OCCURRED_AT,
             body=MISSING,
             restricted=MISSING,
+            audience_user_ids=[],
             tags=MISSING,
             in_world_date=MISSING if date_payload == "missing" else expected_date,
             advance_current_date=True,
@@ -156,7 +167,7 @@ async def test_in_world_date_service_error_returns_422(
     campaign = build_campaign()
     user = build_user()
     entry = build_chronicle_entry(campaign_id=campaign.id, occurred_at=_OCCURRED_AT)
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     _authenticate(inner_app, user)
     mock_create = mocker.patch("api.services.chronicle.create_entry", side_effect=InvalidInWorldDateError(detail))
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
@@ -188,13 +199,14 @@ async def test_in_world_date_service_error_returns_422(
             body=None,
             author_id=user.id,
             restricted=False,
+            audience_user_ids=[],
             tags=[],
             in_world_date=InWorldDate(start_day=1, end_day=2),
             advance_current_date=False,
         )
         mock_update.assert_not_called()
     else:
-        mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.GM, for_update=True)
+        mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, member, for_update=True)
         mock_update.assert_awaited_once_with(
             ANY,
             entry,
@@ -202,6 +214,7 @@ async def test_in_world_date_service_error_returns_422(
             occurred_at=_OCCURRED_AT,
             body=MISSING,
             restricted=MISSING,
+            audience_user_ids=[],
             tags=MISSING,
             in_world_date=InWorldDate(start_day=1, end_day=2),
             advance_current_date=False,
@@ -221,7 +234,7 @@ async def test_in_world_date_list_and_detail_shape(
     if dated:
         entry.in_world_start_day = 0
         entry.in_world_end_day = 0
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_list = mocker.patch("api.services.chronicle.list_entries", return_value=[entry])
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
     path = f"/api/v1/campaigns/{campaign.slug}/chronicle/entries"
@@ -234,8 +247,8 @@ async def test_in_world_date_list_and_detail_shape(
     expected_date = {"start_day": 0, "end_day": 0} if dated else None
     assert list_response.json()[0]["in_world_date"] == expected_date
     assert detail_response.json()["in_world_date"] == expected_date
-    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.GM)
-    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.GM)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, member)
 
 
 # --- List ---
@@ -253,7 +266,7 @@ async def test_list_chronicle_entries_returns_200(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id, slug="session-one", title="Session One")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_list = mocker.patch("api.services.chronicle.list_entries", return_value=[entry])
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries")
@@ -264,22 +277,22 @@ async def test_list_chronicle_entries_returns_200(
     assert data[0]["title"] == "Session One"
     assert data[0]["slug"] == "session-one"
     assert "author" not in data[0]
-    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.GM)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member)
 
 
-async def test_list_chronicle_entries_delegates_member_role_for_player(
+async def test_list_chronicle_entries_delegates_member_for_player(
     campaigns_client: tuple[AsyncClient, FastAPI],
     mocker: MockerFixture,
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_list = mocker.patch("api.services.chronicle.list_entries", return_value=[])
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries")
 
     assert response.status_code == 200
-    mock_list.assert_awaited_once_with(ANY, campaign.id, MemberRole.PLAYER)
+    mock_list.assert_awaited_once_with(ANY, campaign.id, member)
 
 
 async def test_list_chronicle_entries_returns_403_for_non_member(
@@ -342,6 +355,7 @@ async def test_create_chronicle_entry_returns_201(
         body="The party stormed the keep at dusk.",
         author_id=user.id,
         restricted=False,
+        audience_user_ids=[],
         tags=[],
         in_world_date=None,
         advance_current_date=False,
@@ -375,6 +389,7 @@ async def test_create_chronicle_entry_sets_author_to_current_user(
         body=None,
         author_id=user.id,
         restricted=False,
+        audience_user_ids=[],
         tags=[],
         in_world_date=None,
         advance_current_date=False,
@@ -502,6 +517,7 @@ async def test_create_chronicle_entry_slug_conflict_returns_409(
         body=None,
         author_id=user.id,
         restricted=False,
+        audience_user_ids=[],
         tags=[],
         in_world_date=None,
         advance_current_date=False,
@@ -535,6 +551,7 @@ async def test_create_chronicle_entry_player_member_can_create(
         body=None,
         author_id=user.id,
         restricted=False,
+        audience_user_ids=[],
         tags=[],
         in_world_date=None,
         advance_current_date=False,
@@ -569,6 +586,7 @@ async def test_create_chronicle_entry_restricted_defaults_false(
         body=None,
         author_id=user.id,
         restricted=False,
+        audience_user_ids=[],
         tags=[],
         in_world_date=None,
         advance_current_date=False,
@@ -608,34 +626,11 @@ async def test_create_chronicle_entry_gm_can_set_restricted_true(
         body=None,
         author_id=user.id,
         restricted=True,
+        audience_user_ids=[],
         tags=[],
         in_world_date=None,
         advance_current_date=False,
     )
-
-
-async def test_create_chronicle_entry_player_cannot_set_restricted_true(
-    campaigns_client: tuple[AsyncClient, FastAPI],
-    mocker: MockerFixture,
-) -> None:
-    ac, inner_app = campaigns_client
-    campaign = build_campaign()
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
-    _authenticate(inner_app, build_user())
-    mock_create = mocker.patch("api.services.chronicle.create_entry")
-
-    response = await ac.post(
-        f"/api/v1/campaigns/{campaign.slug}/chronicle/entries",
-        json={
-            "slug": "session-one",
-            "title": "Session One",
-            "occurred_at": "2024-01-15T19:00:00Z",
-            "restricted": True,
-        },
-    )
-
-    assert response.status_code == 403
-    mock_create.assert_not_called()
 
 
 # --- Get ---
@@ -648,30 +643,30 @@ async def test_get_chronicle_entry_returns_200(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id, slug="session-one", title="Session One")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/session-one")
 
     assert response.status_code == 200
     assert response.json()["title"] == "Session One"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", member)
 
 
-async def test_get_chronicle_entry_delegates_member_role_for_player(
+async def test_get_chronicle_entry_delegates_member_for_player(
     campaigns_client: tuple[AsyncClient, FastAPI],
     mocker: MockerFixture,
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id, slug="session-one", title="Session One")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/session-one")
 
     assert response.status_code == 200
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", MemberRole.PLAYER)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", member)
 
 
 async def test_get_chronicle_entry_includes_author(
@@ -682,14 +677,14 @@ async def test_get_chronicle_entry_includes_author(
     campaign = build_campaign()
     author = build_user(display_name="Aria")
     entry = build_chronicle_entry(campaign_id=campaign.id, author_id=author.id, author=author)
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/{entry.slug}")
 
     assert response.status_code == 200
     assert response.json()["author"] == {"id": str(author.id), "display_name": "Aria"}
-    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, member)
 
 
 async def test_get_chronicle_entry_author_null_when_unset(
@@ -699,14 +694,14 @@ async def test_get_chronicle_entry_author_null_when_unset(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id, author_id=None, author=None)
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/{entry.slug}")
 
     assert response.status_code == 200
     assert response.json()["author"] is None
-    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, member)
 
 
 async def test_get_chronicle_entry_returns_403_for_non_member(
@@ -730,13 +725,13 @@ async def test_get_chronicle_entry_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=None)
 
     response = await ac.get(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/nonexistent-entry")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-entry", MemberRole.GM)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-entry", member)
 
 
 # --- Patch ---
@@ -750,7 +745,7 @@ async def test_patch_chronicle_entry_returns_200(
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id, slug="old-entry", title="Old")
     updated = build_chronicle_entry(campaign_id=campaign.id, slug="old-entry", title="New")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
     mock_update = mocker.patch("api.services.chronicle.update_entry", return_value=updated)
 
@@ -761,7 +756,7 @@ async def test_patch_chronicle_entry_returns_200(
 
     assert response.status_code == 200
     assert response.json()["title"] == "New"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "old-entry", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "old-entry", member, for_update=True)
     mock_update.assert_awaited_once_with(
         ANY,
         entry,
@@ -769,6 +764,7 @@ async def test_patch_chronicle_entry_returns_200(
         occurred_at=MISSING,
         body=MISSING,
         restricted=MISSING,
+        audience_user_ids=[],
         tags=MISSING,
         in_world_date=MISSING,
         advance_current_date=False,
@@ -783,7 +779,7 @@ async def test_patch_chronicle_entry_ignores_slug_and_author_id(
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id, slug="original-slug")
     updated = build_chronicle_entry(campaign_id=campaign.id, slug="original-slug", title="Updated Title")
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
     mock_update = mocker.patch("api.services.chronicle.update_entry", return_value=updated)
 
@@ -795,7 +791,7 @@ async def test_patch_chronicle_entry_ignores_slug_and_author_id(
     assert response.status_code == 200
     assert response.json()["slug"] == "original-slug"
     assert response.json()["title"] == "Updated Title"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "original-slug", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "original-slug", member, for_update=True)
     mock_update.assert_awaited_once_with(
         ANY,
         entry,
@@ -803,6 +799,7 @@ async def test_patch_chronicle_entry_ignores_slug_and_author_id(
         occurred_at=MISSING,
         body=MISSING,
         restricted=MISSING,
+        audience_user_ids=[],
         tags=MISSING,
         in_world_date=MISSING,
         advance_current_date=False,
@@ -855,7 +852,7 @@ async def test_patch_chronicle_entry_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=None)
     mock_update = mocker.patch("api.services.chronicle.update_entry")
 
@@ -865,27 +862,7 @@ async def test_patch_chronicle_entry_returns_404_not_found(
     )
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-entry", MemberRole.GM, for_update=True)
-    mock_update.assert_not_called()
-
-
-async def test_patch_chronicle_entry_player_cannot_set_restricted_true(
-    campaigns_client: tuple[AsyncClient, FastAPI],
-    mocker: MockerFixture,
-) -> None:
-    ac, inner_app = campaigns_client
-    campaign = build_campaign()
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
-    mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug")
-    mock_update = mocker.patch("api.services.chronicle.update_entry")
-
-    response = await ac.patch(
-        f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/session-one",
-        json={"restricted": True},
-    )
-
-    assert response.status_code == 403
-    mock_get.assert_not_called()
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-entry", member, for_update=True)
     mock_update.assert_not_called()
 
 
@@ -897,7 +874,7 @@ async def test_patch_chronicle_entry_gm_can_set_restricted_true(
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id, slug="session-one", restricted=False)
     updated = build_chronicle_entry(campaign_id=campaign.id, slug="session-one", restricted=True)
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
     mock_update = mocker.patch("api.services.chronicle.update_entry", return_value=updated)
 
@@ -908,7 +885,7 @@ async def test_patch_chronicle_entry_gm_can_set_restricted_true(
 
     assert response.status_code == 200
     assert response.json()["restricted"] is True
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", member, for_update=True)
     mock_update.assert_awaited_once_with(
         ANY,
         entry,
@@ -916,6 +893,7 @@ async def test_patch_chronicle_entry_gm_can_set_restricted_true(
         occurred_at=MISSING,
         body=MISSING,
         restricted=True,
+        audience_user_ids=[],
         tags=MISSING,
         in_world_date=MISSING,
         advance_current_date=False,
@@ -930,7 +908,7 @@ async def test_patch_chronicle_entry_player_can_update_non_restricted_fields(
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id, slug="session-one", title="Old")
     updated = build_chronicle_entry(campaign_id=campaign.id, slug="session-one", title="New")
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
     mock_update = mocker.patch("api.services.chronicle.update_entry", return_value=updated)
 
@@ -941,7 +919,7 @@ async def test_patch_chronicle_entry_player_can_update_non_restricted_fields(
 
     assert response.status_code == 200
     assert response.json()["title"] == "New"
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", MemberRole.PLAYER, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "session-one", member, for_update=True)
     mock_update.assert_awaited_once_with(
         ANY,
         entry,
@@ -949,6 +927,7 @@ async def test_patch_chronicle_entry_player_can_update_non_restricted_fields(
         occurred_at=MISSING,
         body=MISSING,
         restricted=MISSING,
+        audience_user_ids=[],
         tags=MISSING,
         in_world_date=MISSING,
         advance_current_date=False,
@@ -965,14 +944,14 @@ async def test_delete_chronicle_entry_returns_204(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id)
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
     mock_delete = mocker.patch("api.services.chronicle.delete_entry")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/{entry.slug}")
 
     assert response.status_code == 204
-    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, member, for_update=True)
     mock_delete.assert_awaited_once_with(ANY, entry)
 
 
@@ -999,14 +978,14 @@ async def test_delete_chronicle_entry_returns_404_not_found(
 ) -> None:
     ac, inner_app = campaigns_client
     campaign = build_campaign()
-    _allow_member(inner_app, campaign)
+    member = _allow_member(inner_app, campaign)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=None)
     mock_delete = mocker.patch("api.services.chronicle.delete_entry")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/nonexistent-entry")
 
     assert response.status_code == 404
-    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-entry", MemberRole.GM, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "nonexistent-entry", member, for_update=True)
     mock_delete.assert_not_called()
 
 
@@ -1017,12 +996,104 @@ async def test_delete_chronicle_entry_player_member_can_delete(
     ac, inner_app = campaigns_client
     campaign = build_campaign()
     entry = build_chronicle_entry(campaign_id=campaign.id)
-    _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
     mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entry)
     mock_delete = mocker.patch("api.services.chronicle.delete_entry")
 
     response = await ac.delete(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/{entry.slug}")
 
     assert response.status_code == 204
-    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, MemberRole.PLAYER, for_update=True)
+    mock_get.assert_awaited_once_with(ANY, campaign.id, entry.slug, member, for_update=True)
     mock_delete.assert_awaited_once_with(ANY, entry)
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+async def test_audience_preparation_is_delegated_for_restricted_player(
+    campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture, method: str
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    member = _allow_member(inner_app, campaign, role=MemberRole.PLAYER)
+    _authenticate(inner_app, build_user())
+    stored_audience = [uuid.uuid4()]
+    entity = build_chronicle_entry(campaign_id=campaign.id, slug="test-entry", audience_user_ids=stored_audience)
+    mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entity)
+    mock_create = mocker.patch("api.services.chronicle.create_entry", return_value=entity)
+    mock_update = mocker.patch("api.services.chronicle.update_entry", return_value=entity)
+    supplied_audience = [uuid.uuid4()]
+    prepared_audience = [*supplied_audience, member.user_id]
+    preparation = mocker.patch(
+        f"api.services.common.audience.prepare_{'create' if method == 'post' else 'patch'}_audience",
+        return_value=prepared_audience,
+    )
+    payload = {"slug": "test-entry", "title": "Test Entry", "occurred_at": "2024-01-15T19:00:00Z", "restricted": True}
+    payload["audience_user_ids"] = [str(user_id) for user_id in supplied_audience]
+    path = f"/api/v1/campaigns/{campaign.slug}/chronicle/entries"
+    if method == "patch":
+        path += "/test-entry"
+
+    response = await client.request(method, path, json=payload)
+
+    assert response.status_code == (201 if method == "post" else 200)
+    if method == "post":
+        preparation.assert_awaited_once_with(ANY, member, restricted=True, audience_user_ids=supplied_audience)
+        assert mock_create.await_args.kwargs["audience_user_ids"] == prepared_audience
+        mock_update.assert_not_called()
+    else:
+        preparation.assert_awaited_once_with(
+            ANY,
+            member,
+            restricted=True,
+            audience_user_ids=supplied_audience,
+            current_restricted=False,
+            current_audience_user_ids=stored_audience,
+        )
+        assert mock_update.await_args.kwargs["audience_user_ids"] == prepared_audience
+        mock_create.assert_not_called()
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+async def test_audience_validation_error_maps_to_422(
+    campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture, method: str
+) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    _allow_member(inner_app, campaign)
+    _authenticate(inner_app, build_user())
+    entity = build_chronicle_entry(campaign_id=campaign.id, slug="test-entry")
+    mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entity)
+    mock_create = mocker.patch("api.services.chronicle.create_entry")
+    mock_update = mocker.patch("api.services.chronicle.update_entry")
+    preparation = mocker.patch(
+        f"api.services.common.audience.prepare_{'create' if method == 'post' else 'patch'}_audience",
+        side_effect=AudienceValidationError("Invalid audience"),
+    )
+    path = f"/api/v1/campaigns/{campaign.slug}/chronicle/entries"
+    if method == "patch":
+        path += "/test-entry"
+
+    response = await client.request(
+        method,
+        path,
+        json={"slug": "test-entry", "title": "Test Entry", "occurred_at": "2024-01-15T19:00:00Z", "restricted": True},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Invalid audience"
+    preparation.assert_awaited_once()
+    mock_create.assert_not_called()
+    mock_update.assert_not_called()
+
+
+async def test_response_includes_audience(campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture) -> None:
+    client, inner_app = campaigns_client
+    campaign = build_campaign()
+    member = _allow_member(inner_app, campaign)
+    entity = build_chronicle_entry(campaign_id=campaign.id, slug="test-entry", audience_user_ids=[member.user_id])
+    mock_get = mocker.patch("api.services.chronicle.get_entry_by_slug", return_value=entity)
+
+    response = await client.get(f"/api/v1/campaigns/{campaign.slug}/chronicle/entries/test-entry")
+
+    assert response.status_code == 200
+    assert response.json()["audience_user_ids"] == [str(member.user_id)]
+    mock_get.assert_awaited_once_with(ANY, campaign.id, "test-entry", member)

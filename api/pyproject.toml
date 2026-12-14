@@ -77,6 +77,7 @@ testpaths = ["tests"]
 "api.models.campaign_calendar".msg = "Import models from 'api.models' instead of submodules."
 "api.models.character".msg = "Import models from 'api.models' instead of submodules."
 "api.models.chronicle_entry".msg = "Import models from 'api.models' instead of submodules."
+"api.models.common.audience".msg = "Import models from 'api.models' instead of submodules."
 "api.models.common.campaign_entity".msg = "Import models from 'api.models' instead of submodules."
 "api.models.item".msg = "Import models from 'api.models' instead of submodules."
 "api.models.location".msg = "Import models from 'api.models' instead of submodules."
