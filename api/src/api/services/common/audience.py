@@ -28,10 +28,9 @@ async def prepare_create_audience(
 ) -> list[uuid.UUID]:
     """Validate supplied members and retain a non-GM creator's restricted access."""
     await _validate_members(db, member, audience_user_ids)
-    audience = list(audience_user_ids)
-    if restricted and member.role != MemberRole.GM and member.user_id not in audience:
-        audience.append(member.user_id)
-    return audience
+    if restricted and member.role != MemberRole.GM and member.user_id not in audience_user_ids:
+        return [*audience_user_ids, member.user_id]
+    return audience_user_ids
 
 
 async def prepare_patch_audience(
@@ -48,10 +47,10 @@ async def prepare_patch_audience(
         current_audience = set(current_audience_user_ids)
         added_user_ids = [user_id for user_id in audience_user_ids if user_id not in current_audience]
         await _validate_members(db, member, added_user_ids)
-    audience = list(current_audience_user_ids if audience_user_ids is MISSING else audience_user_ids)
+    audience = current_audience_user_ids if audience_user_ids is MISSING else audience_user_ids
     resulting_restricted = current_restricted if restricted is MISSING else restricted
     if resulting_restricted and member.role != MemberRole.GM and member.user_id not in audience:
         if audience_user_ids is not MISSING:
             raise AudienceValidationError("You must include yourself in the audience of a restricted entity")
-        audience.append(member.user_id)
+        return [*audience, member.user_id]
     return audience
