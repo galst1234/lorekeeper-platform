@@ -101,8 +101,6 @@ jobs:
           cache-from: type=registry,ref=ghcr.io/galst1234/lorekeeper-platform-frontend:buildcache
           cache-to: type=registry,ref=ghcr.io/galst1234/lorekeeper-platform-frontend:buildcache,mode=max
 
-  # Records the new image tags in the private config repo; Argo CD deploys from there.
-  # Keep the push-event guard: workflow_run also fires for fork PRs, and this job holds a write key.
   promote:
     needs: [build-api, build-agent, build-frontend]
     if: (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') || github.event_name == 'workflow_dispatch'
