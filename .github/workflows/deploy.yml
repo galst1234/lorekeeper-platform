@@ -109,19 +109,19 @@ jobs:
     permissions:
       contents: read
     env:
-      DEPLOY_REPO: ${{ vars.DEPLOY_REPO }}
+      DEPLOY_REPO: ${{ secrets.DEPLOY_REPO }}
       IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
       SOURCE_COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Check deploy repo is configured
         run: |
           if [ -z "${DEPLOY_REPO}" ]; then
-            echo "::error::Set the DEPLOY_REPO variable (owner/name) in the Production environment"
+            echo "::error::Set the DEPLOY_REPO secret (owner/name) in the Production environment"
             exit 1
           fi
       - uses: actions/checkout@v4
         with:
-          repository: ${{ vars.DEPLOY_REPO }}
+          repository: ${{ secrets.DEPLOY_REPO }}
           ref: main
           ssh-key: ${{ secrets.DEPLOY_KEY }}
       - name: Set image tags

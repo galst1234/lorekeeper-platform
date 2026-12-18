@@ -45,7 +45,7 @@ Standard invocations (`npm run <script>` in `frontend/`, `uv run <tool>` in `api
 
 **Observability** is Sentry + OpenTelemetry in both `api/` and `agent/` (`observability.py` in each), and Sentry only on the frontend (`main.tsx`).
 
-**Deployment is GitOps via Argo CD on k3s; the Kubernetes manifests are not in this repo.** They live in a separate private config repo (configured as the `DEPLOY_REPO` variable in the `Production` environment), and Argo CD syncs its `main` branch. On each merge to `main` here, `.github/workflows/deploy.yml` builds the three images (tagged with the commit SHA), and its `promote` job commits the new tags to that repo. Production runtime secrets are not stored in GitHub. A change that needs a manifest update (a new env var, resources, probes) needs a matching PR in the deploy repo. `docker-compose.yml` is the legacy Portainer stack and no longer deploys anything.
+**Deployment is GitOps via Argo CD on k3s; the Kubernetes manifests are not in this repo.** They live in a separate private config repo (configured as the `DEPLOY_REPO` secret in the `Production` environment), and Argo CD syncs its `main` branch. On each merge to `main` here, `.github/workflows/deploy.yml` builds the three images (tagged with the commit SHA), and its `promote` job commits the new tags to that repo. Production runtime secrets are not stored in GitHub. A change that needs a manifest update (a new env var, resources, probes) needs a matching PR in the deploy repo. `docker-compose.yml` is the legacy Portainer stack and no longer deploys anything.
 
 ## Review guidelines
 
