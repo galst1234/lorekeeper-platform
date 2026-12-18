@@ -1,0 +1,3 @@
+# Workflows, composite actions and this file can expose deploy credentials,
+# so every change under .github/ needs the owner's review.
+/.github/ @galst1234
