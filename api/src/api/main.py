@@ -23,6 +23,7 @@ app = FastAPI(
         {"name": "Characters", "description": "Character management within a campaign."},
         {"name": "Items", "description": "Item management within a campaign."},
         {"name": "Locations", "description": "Location management within a campaign."},
+        {"name": "Quests", "description": "Quest management within a campaign."},
         {"name": "Chronicle", "description": "Chronicle entries — the campaign's session-by-session narrative record."},
         {"name": "Calendar", "description": "In-world calendar configuration and browsing for a campaign."},
         {"name": "Members", "description": "Campaign membership — list who is in a campaign."},

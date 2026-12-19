@@ -4,7 +4,7 @@ To add a model, use the `add-campaign-entity` skill for campaign lore and the `a
 
 ## Campaign lore entities
 
-All campaign-related lore entities — characters, items, chronicle entries, locations, and any future additions — are **campaign-scoped only**:
+All campaign-related lore entities — characters, items, chronicle entries, locations, quests, and any future additions — are **campaign-scoped only**:
 
 - **One table per entity**, subclassing `CampaignEntityBase` (`common/campaign_entity.py`), which provides the required `campaign_id` foreign key to `campaigns.id` (`ondelete="CASCADE"`) along with `slug`, `restricted`, `audience_user_ids`, `tags`, and timestamps. Don't redeclare these columns.
 - **Slug unique per campaign** — `UniqueConstraint("campaign_id", "slug", ...)`, not per user or globally.

@@ -20,7 +20,7 @@ export function SearchInput({ value, onChange, placeholder, "aria-label": ariaLa
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        className="pl-9 pr-9"
+        className="pl-9 pr-9 [&::-webkit-search-cancel-button]:appearance-none"
       />
       {value !== "" && (
         <button

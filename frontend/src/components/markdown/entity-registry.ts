@@ -23,6 +23,12 @@ export const ENTITY_KINDS = [
     routeTo: "/campaigns/$slug/locations/$locationSlug",
     buildParams: (campaignSlug: string, entitySlug: string) => ({ slug: campaignSlug, locationSlug: entitySlug }),
   },
+  {
+    type: "quest",
+    label: "Quests",
+    routeTo: "/campaigns/$slug/quests/$questSlug",
+    buildParams: (campaignSlug: string, entitySlug: string) => ({ slug: campaignSlug, questSlug: entitySlug }),
+  },
 ] as const satisfies ReadonlyArray<{
   type: string;
   label: string;

@@ -1,6 +1,16 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, LayoutDashboard, MapPin, Menu, ScrollText, Settings, Swords, Users } from "lucide-react";
+import {
+  CalendarDays,
+  Compass,
+  LayoutDashboard,
+  MapPin,
+  Menu,
+  ScrollText,
+  Settings,
+  Swords,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 import {
   getCampaignOptions,
@@ -8,6 +18,7 @@ import {
   listChronicleEntriesOptions,
   listItemsOptions,
   listLocationsOptions,
+  listQuestsOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { NavItem } from "@/components/nav-item";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -35,6 +46,7 @@ export function CampaignShell({ slug, children }: CampaignShellProps) {
   const { data: items } = useSuspenseQuery(listItemsOptions({ path: { slug } }));
   const { data: chronicleEntries } = useSuspenseQuery(listChronicleEntriesOptions({ path: { slug } }));
   const { data: locations } = useSuspenseQuery(listLocationsOptions({ path: { slug } }));
+  const { data: quests } = useSuspenseQuery(listQuestsOptions({ path: { slug } }));
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const isGm = campaign.role === "gm";
@@ -64,6 +76,7 @@ export function CampaignShell({ slug, children }: CampaignShellProps) {
         label="Locations"
         badge={locations.length}
       />
+      <NavItem to="/campaigns/$slug/quests" params={{ slug }} icon={Compass} label="Quests" badge={quests.length} />
       <NavItem to="/campaigns/$slug/calendar" params={{ slug }} icon={CalendarDays} label="Calendar" />
       <Separator className="my-2" />
       {isGm && <NavItem to="/campaigns/$slug/settings" params={{ slug }} icon={Settings} label="Settings" exact />}
