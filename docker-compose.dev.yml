@@ -12,7 +12,7 @@ services:
       - postgres-dev:/var/lib/postgresql/data
 
   supertokens:
-    image: registry.supertokens.io/supertokens/supertokens-postgresql:latest
+    image: registry.supertokens.io/supertokens/supertokens-postgresql:12.5.2
     restart: always
     ports: ["3567:3567"]
     environment:
