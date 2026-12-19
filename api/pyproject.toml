@@ -82,6 +82,7 @@ testpaths = ["tests"]
 "api.models.item".msg = "Import models from 'api.models' instead of submodules."
 "api.models.location".msg = "Import models from 'api.models' instead of submodules."
 "api.models.membership".msg = "Import models from 'api.models' instead of submodules."
+"api.models.quest".msg = "Import models from 'api.models' instead of submodules."
 "api.models.user".msg = "Import models from 'api.models' instead of submodules."
 
 [tool.ruff.lint.per-file-ignores]

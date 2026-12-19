@@ -14,6 +14,8 @@ from api.models import (
     Item,
     Location,
     MemberRole,
+    Quest,
+    QuestStatus,
     User,
     UserAuthMethod,
 )
@@ -169,6 +171,33 @@ async def make_location(
     db.add(location)
     await db.flush()
     return location
+
+
+async def make_quest(
+    db: AsyncSession,
+    *,
+    campaign_id: uuid.UUID,
+    title: str = "Test Quest",
+    slug: str | None = None,
+    description: str | None = None,
+    status: QuestStatus = QuestStatus.ACTIVE,
+    restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
+) -> Quest:
+    if slug is None:
+        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    quest = Quest(
+        campaign_id=campaign_id,
+        slug=slug,
+        title=title,
+        description=description,
+        status=status,
+        restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
+    )
+    db.add(quest)
+    await db.flush()
+    return quest
 
 
 async def make_member(
@@ -345,6 +374,35 @@ def build_location(
         restricted=restricted,
         audience_user_ids=audience_user_ids or [],
         image_key=image_key,
+        tags=tags or [],
+        created_at=now,
+        updated_at=now,
+    )
+
+
+def build_quest(
+    *,
+    campaign_id: uuid.UUID | None = None,
+    title: str = "Test Quest",
+    slug: str | None = None,
+    description: str | None = None,
+    status: QuestStatus = QuestStatus.ACTIVE,
+    restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
+    tags: list[str] | None = None,
+) -> Quest:
+    if slug is None:
+        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    now = datetime.now(UTC)
+    return Quest(
+        id=uuid.uuid4(),
+        campaign_id=campaign_id or uuid.uuid4(),
+        slug=slug,
+        title=title,
+        description=description,
+        status=status,
+        restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
         tags=tags or [],
         created_at=now,
         updated_at=now,
