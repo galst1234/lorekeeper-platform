@@ -21,9 +21,12 @@ function QuestRow({ quest, campaignSlug }: { quest: QuestResponse; campaignSlug:
     <Collapsible asChild>
       <Card className={cn(quest.status !== "active" && "text-muted-foreground")}>
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="group h-auto w-full justify-start whitespace-normal px-4 py-3 text-left">
+          <Button
+            variant="ghost"
+            className="group h-auto w-full justify-start whitespace-normal px-4 py-3 text-left hover:bg-transparent dark:hover:bg-transparent"
+          >
             <StatusIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 flex-1 break-words">{quest.title}</span>
+            <span className="min-w-0 flex-1 break-words group-hover:underline">{quest.title}</span>
             <ChevronRight
               className="h-4 w-4 shrink-0 transition-transform group-data-[state=open]:rotate-90"
               aria-hidden="true"
