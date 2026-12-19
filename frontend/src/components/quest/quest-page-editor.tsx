@@ -9,6 +9,8 @@ import { createQuest, patchQuest } from "@/api/generated";
 import {
   getQuestQueryKey,
   listCampaignTagsOptions,
+  listQuestGroupsOptions,
+  listQuestGroupsQueryKey,
   listQuestsQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { AudienceField } from "@/components/audience/audience-field";
@@ -16,6 +18,7 @@ import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit"
 import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
 import { PageContainer } from "@/components/layout/page-container";
 import { MarkdownEditor } from "@/components/markdown/markdown-editor";
+import { questGroupOptions } from "@/components/quest/quest-list";
 import { QUEST_STATUSES, QuestStatusLabel } from "@/components/quest/quest-status";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -46,6 +49,7 @@ const editorSchema = z.object({
     .refine((value) => value !== "new", '"new" is a reserved slug'),
   description: z.string(),
   status: z.enum(QUEST_STATUSES),
+  group_id: z.string().nullable(),
   restricted: z.boolean(),
   audienceUserIds: z.array(z.string()),
   tags: z.array(z.string()),
@@ -54,7 +58,16 @@ const editorSchema = z.object({
 type EditorFormValues = z.infer<typeof editorSchema>;
 
 function createDefaultValues(): EditorFormValues {
-  return { status: "active", title: "", slug: "", description: "", restricted: false, audienceUserIds: [], tags: [] };
+  return {
+    status: "active",
+    group_id: null,
+    title: "",
+    slug: "",
+    description: "",
+    restricted: false,
+    audienceUserIds: [],
+    tags: [],
+  };
 }
 
 function isSlugConflictError(error: unknown): boolean {
@@ -66,6 +79,7 @@ function editDefaultValues(quest: QuestResponse): EditorFormValues {
   return {
     title: quest.title,
     status: quest.status,
+    group_id: quest.group_id,
     slug: quest.slug,
     description: quest.description ?? "",
     restricted: quest.restricted,
@@ -82,6 +96,7 @@ export function QuestPageEditor(props: QuestPageEditorProps) {
   const [slugEdited, setSlugEdited] = useState(false);
   const { requiredUserId } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
+  const { data: questGroups } = useSuspenseQuery(listQuestGroupsOptions({ path: { slug: campaignSlug } }));
 
   const defaultValues = useMemo(() => (quest ? editDefaultValues(quest) : createDefaultValues()), [quest]);
 
@@ -107,6 +122,7 @@ export function QuestPageEditor(props: QuestPageEditorProps) {
               body: {
                 title: values.title.trim(),
                 status: values.status,
+                group_id: values.group_id,
                 description: values.description.trim() || null,
                 restricted: values.restricted,
                 audience_user_ids: audienceUserIdsForSubmit(values, requiredUserId),
@@ -121,6 +137,7 @@ export function QuestPageEditor(props: QuestPageEditorProps) {
               body: {
                 title: values.title.trim(),
                 status: values.status,
+                group_id: values.group_id,
                 slug: values.slug.trim(),
                 description: values.description.trim() || undefined,
                 restricted: values.restricted,
@@ -134,6 +151,7 @@ export function QuestPageEditor(props: QuestPageEditorProps) {
       return savedQuest;
     },
     onSuccess: async (savedQuest) => {
+      await queryClient.invalidateQueries({ queryKey: listQuestGroupsQueryKey({ path: { slug: campaignSlug } }) });
       await queryClient.invalidateQueries({
         queryKey: listQuestsQueryKey({ path: { slug: campaignSlug } }),
       });
@@ -254,6 +272,34 @@ export function QuestPageEditor(props: QuestPageEditorProps) {
                 )}
               />
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="group_id"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Group</FormLabel>
+                      <Select
+                        value={field.value ?? "ungrouped"}
+                        onValueChange={(value) => field.onChange(value === "ungrouped" ? null : value)}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="ungrouped">Ungrouped</SelectItem>
+                          {questGroupOptions(questGroups.groups).map((group) => (
+                            <SelectItem key={group.id} value={group.id}>
+                              {group.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <FormField
                   control={form.control}
                   name="tags"

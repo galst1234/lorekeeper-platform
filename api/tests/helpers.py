@@ -15,6 +15,7 @@ from api.models import (
     Location,
     MemberRole,
     Quest,
+    QuestGroup,
     QuestStatus,
     User,
     UserAuthMethod,
@@ -181,6 +182,7 @@ async def make_quest(
     slug: str | None = None,
     description: str | None = None,
     status: QuestStatus = QuestStatus.ACTIVE,
+    group_id: uuid.UUID | None = None,
     restricted: bool = False,
     audience_user_ids: list[uuid.UUID] | None = None,
 ) -> Quest:
@@ -192,12 +194,46 @@ async def make_quest(
         title=title,
         description=description,
         status=status,
+        group_id=group_id,
         restricted=restricted,
         audience_user_ids=audience_user_ids or [],
     )
     db.add(quest)
     await db.flush()
     return quest
+
+
+async def make_quest_group(
+    db: AsyncSession,
+    *,
+    campaign_id: uuid.UUID,
+    name: str = "Act One",
+    parent_id: uuid.UUID | None = None,
+    position: int = 0,
+) -> QuestGroup:
+    group = QuestGroup(campaign_id=campaign_id, name=name, parent_id=parent_id, position=position)
+    db.add(group)
+    await db.flush()
+    return group
+
+
+def build_quest_group(
+    *,
+    campaign_id: uuid.UUID | None = None,
+    name: str = "Act One",
+    parent_id: uuid.UUID | None = None,
+    position: int = 0,
+) -> QuestGroup:
+    now = datetime.now(UTC)
+    return QuestGroup(
+        id=uuid.uuid4(),
+        campaign_id=campaign_id or uuid.uuid4(),
+        name=name,
+        parent_id=parent_id,
+        position=position,
+        created_at=now,
+        updated_at=now,
+    )
 
 
 async def make_member(
@@ -387,6 +423,7 @@ def build_quest(
     slug: str | None = None,
     description: str | None = None,
     status: QuestStatus = QuestStatus.ACTIVE,
+    group_id: uuid.UUID | None = None,
     restricted: bool = False,
     audience_user_ids: list[uuid.UUID] | None = None,
     tags: list[str] | None = None,
@@ -401,6 +438,7 @@ def build_quest(
         title=title,
         description=description,
         status=status,
+        group_id=group_id,
         restricted=restricted,
         audience_user_ids=audience_user_ids or [],
         tags=tags or [],

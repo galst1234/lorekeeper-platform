@@ -10,8 +10,83 @@ from pytest_mock import MockerFixture
 from api.models import Campaign, CampaignMember, MemberRole, QuestStatus
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.services.common.audience import AudienceValidationError
+from api.services.quest_groups import QuestGroupValidationError
 from api.services.quests import QuestSlugConflictError
 from tests.helpers import build_campaign, build_member, build_quest
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+@pytest.mark.parametrize("group_id", [None, uuid.uuid4()])
+async def test_quest_group_assignment_delegated(
+    campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture, method: str, group_id: uuid.UUID | None
+) -> None:
+    client, application = campaigns_client
+    campaign = build_campaign()
+    member = _allow_member(application, campaign)
+    quest = build_quest(campaign_id=campaign.id, group_id=group_id)
+    mocker.patch("api.services.quests.get_quest_by_slug", return_value=quest)
+    operation = "create_quest" if method == "post" else "update_quest"
+    service = mocker.patch(f"api.services.quests.{operation}", return_value=quest)
+    body = {"group_id": str(group_id) if group_id else None}
+    path = f"/api/v1/campaigns/{campaign.slug}/quests"
+    if method == "post":
+        body.update({"slug": quest.slug, "title": quest.title})
+    else:
+        path += f"/{quest.slug}"
+    response = await client.request(method, path, json=body)
+    assert response.status_code == (201 if method == "post" else 200)
+    assert response.json()["group_id"] == body["group_id"]
+    if method == "post":
+        service.assert_awaited_once_with(
+            ANY,
+            campaign_id=member.campaign_id,
+            slug=quest.slug,
+            title=quest.title,
+            description=None,
+            status=QuestStatus.ACTIVE,
+            group_id=group_id,
+            restricted=False,
+            audience_user_ids=[],
+            tags=[],
+        )
+    else:
+        service.assert_awaited_once_with(
+            ANY,
+            quest,
+            title=MISSING,
+            description=MISSING,
+            status=MISSING,
+            group_id=group_id,
+            restricted=MISSING,
+            audience_user_ids=[],
+            tags=MISSING,
+        )
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+async def test_invalid_quest_group_maps_to_422(
+    campaigns_client: tuple[AsyncClient, FastAPI], mocker: MockerFixture, method: str
+) -> None:
+    client, application = campaigns_client
+    campaign = build_campaign()
+    _allow_member(application, campaign)
+    quest = build_quest(campaign_id=campaign.id)
+    mocker.patch("api.services.quests.get_quest_by_slug", return_value=quest)
+    operation = "create_quest" if method == "post" else "update_quest"
+    service = mocker.patch(
+        f"api.services.quests.{operation}", side_effect=QuestGroupValidationError("Invalid quest group")
+    )
+    path = f"/api/v1/campaigns/{campaign.slug}/quests"
+    if method == "patch":
+        path += f"/{quest.slug}"
+    group_id = uuid.uuid4()
+    response = await client.request(
+        method, path, json={"slug": quest.slug, "title": quest.title, "group_id": str(group_id)}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Invalid quest group"
+    service.assert_awaited_once()
+    assert service.call_args.kwargs["group_id"] == group_id
 
 
 @pytest.fixture(autouse=True)
@@ -107,6 +182,7 @@ async def test_create_quest_returns_201(
         restricted=False,
         audience_user_ids=[],
         tags=[],
+        group_id=None,
     )
 
 
@@ -137,6 +213,7 @@ async def test_create_quest_with_status_passes_status(
         restricted=False,
         audience_user_ids=[],
         tags=[],
+        group_id=None,
     )
 
 
@@ -255,6 +332,7 @@ async def test_create_quest_slug_conflict_returns_409(
         restricted=False,
         audience_user_ids=[],
         tags=[],
+        group_id=None,
     )
 
 
@@ -284,6 +362,7 @@ async def test_create_quest_player_member_can_create(
         restricted=False,
         audience_user_ids=[],
         tags=[],
+        group_id=None,
     )
 
 
@@ -314,6 +393,7 @@ async def test_create_quest_gm_can_set_restricted_true(
         restricted=True,
         audience_user_ids=[],
         tags=[],
+        group_id=None,
     )
 
 
@@ -405,6 +485,7 @@ async def test_patch_quest_returns_200(
         restricted=MISSING,
         audience_user_ids=[],
         tags=MISSING,
+        group_id=MISSING,
     )
 
 
@@ -437,6 +518,7 @@ async def test_patch_quest_status_returns_200(
         restricted=MISSING,
         audience_user_ids=[],
         tags=MISSING,
+        group_id=MISSING,
     )
 
 
@@ -529,6 +611,7 @@ async def test_patch_quest_player_member_can_patch(
         restricted=MISSING,
         audience_user_ids=[],
         tags=MISSING,
+        group_id=MISSING,
     )
 
 
@@ -561,6 +644,7 @@ async def test_patch_quest_gm_can_set_restricted_true(
         restricted=True,
         audience_user_ids=[],
         tags=MISSING,
+        group_id=MISSING,
     )
 
 

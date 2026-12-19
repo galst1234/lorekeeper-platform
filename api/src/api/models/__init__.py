@@ -8,6 +8,7 @@ from api.models.item import Item
 from api.models.location import Location
 from api.models.membership import CampaignMember, MemberRole
 from api.models.quest import Quest, QuestStatus
+from api.models.quest_group import QuestGroup
 from api.models.user import User, UserAuthMethod
 
 __all__ = [
@@ -23,6 +24,7 @@ __all__ = [
     "Location",
     "MemberRole",
     "Quest",
+    "QuestGroup",
     "QuestStatus",
     "User",
     "UserAuthMethod",

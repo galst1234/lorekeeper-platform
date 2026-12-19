@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -6,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.database import get_db
 from api.models import CampaignMember, Quest, QuestStatus
-from api.routers._openapi import CONFLICT, FORBIDDEN, NOT_FOUND, UNAUTHENTICATED
+from api.routers._openapi import CONFLICT, FORBIDDEN, INVALID_QUEST_GROUP_OR_AUDIENCE, NOT_FOUND, UNAUTHENTICATED
 from api.routers.campaigns.dependencies import require_campaign_member
 from api.routers.common.campaign_entity import (
     CampaignEntityCreateModel,
@@ -16,6 +17,7 @@ from api.routers.common.campaign_entity import (
 from api.services import quests as quest_service
 from api.services.common import audience as audience_service
 from api.services.common.audience import AudienceValidationError
+from api.services.quest_groups import QuestGroupValidationError
 from api.services.quests import QuestSlugConflictError
 
 router = APIRouter(prefix="/quests", tags=["Quests"])
@@ -32,6 +34,7 @@ class QuestResponse(CampaignEntityResponse):
                 "title": "Rescue the Miller",
                 "description": "The miller was taken by goblins on the road to Whisperwood.",
                 "status": "active",
+                "group_id": None,
                 "restricted": False,
                 "tags": ["main-quest"],
                 "audience_user_ids": [],
@@ -42,6 +45,7 @@ class QuestResponse(CampaignEntityResponse):
     )
 
     title: str
+    group_id: uuid.UUID | None
     description: str | None
     status: QuestStatus
 
@@ -54,6 +58,7 @@ class CreateQuestRequest(CampaignEntityCreateModel):
                 "title": "Rescue the Miller",
                 "description": "The miller was taken by goblins on the road to Whisperwood.",
                 "status": "active",
+                "group_id": None,
                 "tags": ["main-quest"],
                 "audience_user_ids": [],
             }
@@ -61,6 +66,7 @@ class CreateQuestRequest(CampaignEntityCreateModel):
     )
 
     title: _NonEmptyStr
+    group_id: uuid.UUID | None = None
     description: str | None = None
     status: QuestStatus = QuestStatus.ACTIVE
 
@@ -72,6 +78,7 @@ class PatchQuestRequest(CampaignEntityPatchModel):
                 "title": "Rescue the Miller",
                 "description": "The miller was returned safely to his family.",
                 "status": "completed",
+                "group_id": None,
                 "tags": ["main-quest"],
                 "audience_user_ids": [],
             }
@@ -79,6 +86,7 @@ class PatchQuestRequest(CampaignEntityPatchModel):
     )
 
     title: _NonEmptyStr | MISSING = MISSING
+    group_id: uuid.UUID | MISSING | None = MISSING
     description: str | MISSING | None = MISSING
     status: QuestStatus | MISSING = MISSING
 
@@ -88,6 +96,7 @@ def _to_response(quest: Quest) -> QuestResponse:
         id=quest.id,
         slug=quest.slug,
         title=quest.title,
+        group_id=quest.group_id,
         description=quest.description,
         status=quest.status,
         restricted=quest.restricted,
@@ -107,7 +116,11 @@ async def list_quests(
     return [_to_response(quest) for quest in quests]
 
 
-@router.post("", status_code=201, responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT)
+@router.post(
+    "",
+    status_code=201,
+    responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | CONFLICT | INVALID_QUEST_GROUP_OR_AUDIENCE,
+)
 async def create_quest(
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
     body: CreateQuestRequest,
@@ -122,13 +135,14 @@ async def create_quest(
             campaign_id=member.campaign_id,
             slug=body.slug,
             title=body.title,
+            group_id=body.group_id,
             description=body.description,
             status=body.status,
             restricted=body.restricted,
             audience_user_ids=audience_user_ids,
             tags=body.tags,
         )
-    except AudienceValidationError as error:
+    except (AudienceValidationError, QuestGroupValidationError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     except QuestSlugConflictError:
         raise HTTPException(
@@ -150,7 +164,10 @@ async def get_quest(
     return _to_response(quest)
 
 
-@router.patch("/{quest_slug}", responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND)
+@router.patch(
+    "/{quest_slug}",
+    responses=UNAUTHENTICATED | FORBIDDEN | NOT_FOUND | INVALID_QUEST_GROUP_OR_AUDIENCE,
+)
 async def patch_quest(
     quest_slug: str,
     member: Annotated[CampaignMember, Depends(require_campaign_member)],
@@ -173,13 +190,14 @@ async def patch_quest(
             db,
             quest,
             title=body.title,
+            group_id=body.group_id,
             description=body.description,
             status=body.status,
             restricted=body.restricted,
             audience_user_ids=audience_user_ids,
             tags=body.tags,
         )
-    except AudienceValidationError as error:
+    except (AudienceValidationError, QuestGroupValidationError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     return _to_response(updated)
 

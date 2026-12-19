@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.models import CampaignMember, Quest, QuestStatus
 from api.services.common.visibility import apply_visibility_filter
+from api.services.quest_groups import validate_quest_group
 
 
 class QuestSlugConflictError(Exception):
@@ -40,8 +41,11 @@ async def create_quest(
     restricted: bool = False,
     tags: list[str] | None = None,
     audience_user_ids: list[uuid.UUID] | None = None,
+    group_id: uuid.UUID | None = None,
 ) -> Quest:
+    await validate_quest_group(db, campaign_id, group_id)
     quest = Quest(
+        group_id=group_id,
         campaign_id=campaign_id,
         slug=slug,
         title=title,
@@ -92,7 +96,11 @@ async def update_quest(
     restricted: bool | MISSING = MISSING,
     audience_user_ids: list[uuid.UUID] | MISSING = MISSING,
     tags: list[str] | MISSING = MISSING,
+    group_id: uuid.UUID | MISSING | None = MISSING,
 ) -> Quest:
+    if group_id is not MISSING:
+        await validate_quest_group(db, quest.campaign_id, group_id)
+        quest.group_id = group_id
     if title is not MISSING:
         quest.title = title
     if description is not MISSING:

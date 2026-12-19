@@ -1,11 +1,12 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import type { QuestResponse } from "@/api/generated";
-import { listQuestsOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { listQuestGroupsOptions, listQuestsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { RestrictedBadge } from "@/components/audience/restricted-badge";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
-import { bucketQuestsByStatus, filterQuests } from "@/components/quest/quest-list";
+import { bucketQuestsByGroup, bucketQuestsByStatus, filterQuests } from "@/components/quest/quest-list";
 import { QUEST_STATUS_DETAILS, QuestStatusLabel } from "@/components/quest/quest-status";
 import { TagRow } from "@/components/tags/tag-row";
 import { Badge } from "@/components/ui/badge";
@@ -94,13 +95,67 @@ export function QuestStatusSections({
 
 export function QuestsSection({ slug, query = "" }: { slug: string; query?: string }) {
   const { data: quests } = useSuspenseQuery(listQuestsOptions({ path: { slug } }));
+  const { data: questGroups } = useSuspenseQuery(listQuestGroupsOptions({ path: { slug } }));
   const filteredQuests = filterQuests(quests, query);
+  const buckets = bucketQuestsByGroup(filteredQuests, questGroups.groups);
 
   return filteredQuests.length === 0 ? (
     <p className="text-sm text-muted-foreground italic">
       {quests.length === 0 ? "No quests yet." : `No matches for "${query}".`}
     </p>
-  ) : (
+  ) : questGroups.groups.length === 0 ? (
     <QuestStatusSections quests={filteredQuests} campaignSlug={slug} />
+  ) : (
+    <div className="space-y-8">
+      {buckets.ungrouped.length > 0 && (
+        <QuestGroupSection name="Ungrouped">
+          <QuestStatusSections quests={buckets.ungrouped} campaignSlug={slug} />
+        </QuestGroupSection>
+      )}
+      {buckets.groups.map((group) => (
+        <QuestGroupSection key={group.id} name={group.name}>
+          {group.quests.length > 0 && <QuestStatusSections quests={group.quests} campaignSlug={slug} />}
+          {group.subgroups.map((subgroup) => (
+            <QuestGroupSection key={subgroup.id} name={subgroup.name} subgroup>
+              <QuestStatusSections quests={subgroup.quests} campaignSlug={slug} />
+            </QuestGroupSection>
+          ))}
+        </QuestGroupSection>
+      ))}
+    </div>
+  );
+}
+
+function QuestGroupSection({
+  name,
+  subgroup = false,
+  children,
+}: {
+  name: string;
+  subgroup?: boolean;
+  children: ReactNode;
+}) {
+  const Heading = subgroup ? "h3" : "h2";
+  return (
+    <Collapsible defaultOpen className="space-y-3">
+      <Heading>
+        <CollapsibleTrigger asChild>
+          <Button
+            variant="ghost"
+            className={cn(
+              "group h-auto w-full justify-start whitespace-normal text-left font-semibold",
+              subgroup ? "text-base" : "text-xl"
+            )}
+          >
+            <span className="min-w-0 break-words">{name}</span>
+            <ChevronRight
+              className="ml-auto h-4 w-4 shrink-0 transition-transform group-data-[state=open]:rotate-90"
+              aria-hidden="true"
+            />
+          </Button>
+        </CollapsibleTrigger>
+      </Heading>
+      <CollapsibleContent className="space-y-6 border-l border-border pl-4">{children}</CollapsibleContent>
+    </Collapsible>
   );
 }

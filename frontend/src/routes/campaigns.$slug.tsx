@@ -6,6 +6,7 @@ import {
   listItemsOptions,
   listLocationsOptions,
   listMembersOptions,
+  listQuestGroupsOptions,
   listQuestsOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { CampaignLayout } from "@/layouts/campaign-layout";
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/campaigns/$slug")({
     await context.queryClient.ensureQueryData(listChronicleEntriesOptions({ path: { slug: params.slug } }));
     await context.queryClient.ensureQueryData(listLocationsOptions({ path: { slug: params.slug } }));
     await context.queryClient.ensureQueryData(listQuestsOptions({ path: { slug: params.slug } }));
+    await context.queryClient.ensureQueryData(listQuestGroupsOptions({ path: { slug: params.slug } }));
     await context.queryClient.ensureQueryData(listMembersOptions({ path: { slug: params.slug } }));
   },
   component: CampaignLayout,
