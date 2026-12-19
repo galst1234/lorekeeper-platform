@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import enum
+import uuid
 
 from sqlalchemy import Enum as SqlEnum
-from sqlalchemy import Index, String, Text, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from api.models.common.campaign_entity import CampaignEntityBase
@@ -26,6 +27,9 @@ class Quest(CampaignEntityBase):
     )
 
     title: Mapped[str] = mapped_column(String, nullable=False)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("quest_groups.id", name="fk_quests_group_id", ondelete="SET NULL"), nullable=True, index=True
+    )
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[QuestStatus] = mapped_column(
         SqlEnum(

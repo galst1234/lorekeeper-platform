@@ -1879,14 +1879,7 @@
             "description": "Conflict"
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Invalid quest group or audience"
           }
         }
       }
@@ -2007,14 +2000,7 @@
             "description": "Not found"
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Invalid quest group or audience"
           }
         }
       },
@@ -2066,6 +2052,111 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{slug}/quest-groups": {
+      "get": {
+        "tags": [
+          "Quest Groups"
+        ],
+        "summary": "List ordered quest groups visible to the requester",
+        "description": "GMs see all groups. Other members see only groups with visible quests, including their ancestors.",
+        "operationId": "list_quest_groups",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestGroupsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Quest Groups"
+        ],
+        "summary": "Replace the campaign's ordered quest group tree",
+        "description": "GM only. Supports main groups and one level of subgroups. Existing IDs retain identity; omitted IDs are deleted and their quests become ungrouped. Items without IDs are created. Payload order sets display order.",
+        "operationId": "replace_quest_groups",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestGroupsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestGroupsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Invalid names, duplicate or unknown group IDs"
           }
         }
       }
@@ -3901,6 +3992,18 @@
             "minLength": 1,
             "title": "Title"
           },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -4625,6 +4728,18 @@
             "minLength": 1,
             "title": "Title"
           },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -4650,6 +4765,148 @@
             "main-quest"
           ],
           "title": "Rescue the Miller"
+        }
+      },
+      "QuestGroupInput": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "subgroups": {
+            "items": {
+              "$ref": "#/components/schemas/QuestSubgroupInput"
+            },
+            "type": "array",
+            "title": "Subgroups"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "QuestGroupInput",
+        "example": {
+          "id": "b5d3c2e1-f406-489a-bcde-f01234567890",
+          "name": "Act One",
+          "subgroups": [
+            {
+              "id": "c5d3c2e1-f406-489a-bcde-f01234567890",
+              "name": "Main Quests"
+            }
+          ]
+        }
+      },
+      "QuestGroupResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "subgroups": {
+            "items": {
+              "$ref": "#/components/schemas/QuestSubgroupResponse"
+            },
+            "type": "array",
+            "title": "Subgroups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "subgroups"
+        ],
+        "title": "QuestGroupResponse",
+        "example": {
+          "id": "b5d3c2e1-f406-489a-bcde-f01234567890",
+          "name": "Act One",
+          "subgroups": [
+            {
+              "id": "c5d3c2e1-f406-489a-bcde-f01234567890",
+              "name": "Main Quests"
+            }
+          ]
+        }
+      },
+      "QuestGroupsRequest": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/QuestGroupInput"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "groups"
+        ],
+        "title": "QuestGroupsRequest",
+        "example": {
+          "groups": [
+            {
+              "id": "b5d3c2e1-f406-489a-bcde-f01234567890",
+              "name": "Act One",
+              "subgroups": [
+                {
+                  "id": "c5d3c2e1-f406-489a-bcde-f01234567890",
+                  "name": "Main Quests"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "QuestGroupsResponse": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/QuestGroupResponse"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups"
+        ],
+        "title": "QuestGroupsResponse",
+        "example": {
+          "groups": [
+            {
+              "id": "b5d3c2e1-f406-489a-bcde-f01234567890",
+              "name": "Act One",
+              "subgroups": [
+                {
+                  "id": "c5d3c2e1-f406-489a-bcde-f01234567890",
+                  "name": "Main Quests"
+                }
+              ]
+            }
+          ]
         }
       },
       "QuestResponse": {
@@ -4696,6 +4953,18 @@
             "type": "string",
             "title": "Title"
           },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -4721,6 +4990,7 @@
           "created_at",
           "updated_at",
           "title",
+          "group_id",
           "description",
           "status"
         ],
@@ -4749,6 +5019,60 @@
           "abandoned"
         ],
         "title": "QuestStatus"
+      },
+      "QuestSubgroupInput": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "QuestSubgroupInput",
+        "example": {
+          "id": "c5d3c2e1-f406-489a-bcde-f01234567890",
+          "name": "Main Quests"
+        }
+      },
+      "QuestSubgroupResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "QuestSubgroupResponse",
+        "example": {
+          "id": "c5d3c2e1-f406-489a-bcde-f01234567890",
+          "name": "Main Quests"
+        }
       },
       "SpecialDay": {
         "properties": {
@@ -4969,6 +5293,10 @@
     {
       "name": "Quests",
       "description": "Quest management within a campaign."
+    },
+    {
+      "name": "Quest Groups",
+      "description": "Ordered quest group configuration within a campaign."
     },
     {
       "name": "Chronicle",

@@ -1,11 +1,17 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { QuestResponse } from "@/api/generated";
-import { deleteQuestMutation, listQuestsQueryKey } from "@/api/generated/@tanstack/react-query.gen";
+import {
+  deleteQuestMutation,
+  listQuestGroupsOptions,
+  listQuestGroupsQueryKey,
+  listQuestsQueryKey,
+} from "@/api/generated/@tanstack/react-query.gen";
 import { RestrictedBadge } from "@/components/audience/restricted-badge";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
+import { questGroupOptions } from "@/components/quest/quest-list";
 import { QuestStatusLabel } from "@/components/quest/quest-status";
 import { TagRow } from "@/components/tags/tag-row";
 import { Button } from "@/components/ui/button";
@@ -20,10 +26,13 @@ export function QuestInfo({ quest, campaignSlug }: QuestInfoProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { data: questGroups } = useSuspenseQuery(listQuestGroupsOptions({ path: { slug: campaignSlug } }));
+  const groupPath = questGroupOptions(questGroups.groups).find((group) => group.id === quest.group_id)?.label;
 
   const deleteMutation = useMutation({
     ...deleteQuestMutation(),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: listQuestGroupsQueryKey({ path: { slug: campaignSlug } }) });
       await queryClient.invalidateQueries({ queryKey: listQuestsQueryKey({ path: { slug: campaignSlug } }) });
       await router.navigate({ to: "/campaigns/$slug/quests", params: { slug: campaignSlug } });
     },
@@ -55,6 +64,7 @@ export function QuestInfo({ quest, campaignSlug }: QuestInfoProps) {
       </div>
 
       <QuestStatusLabel status={quest.status} className="mt-3" />
+      {groupPath && <p className="mt-3 text-sm text-muted-foreground">{groupPath}</p>}
 
       <TagRow tags={quest.tags} className="mt-3" />
 
