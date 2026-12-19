@@ -90,9 +90,9 @@ function SubgroupFields({ groupIndex }: { groupIndex: number }) {
             name={`groups.${groupIndex}.subgroups.${subgroupIndex}.name`}
             render={({ field }) => (
               <FormItem className="min-w-0 flex-1">
-                <FormLabel>Subgroup {subgroupIndex + 1}</FormLabel>
+                <FormLabel className="sr-only">Subgroup {subgroupIndex + 1}</FormLabel>
                 <FormControl>
-                  <Input {...field} />
+                  <Input placeholder="Subgroup name" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -166,9 +166,9 @@ function QuestGroupsForm({
                   name={`groups.${groupIndex}.name`}
                   render={({ field }) => (
                     <FormItem className="min-w-0 flex-1">
-                      <FormLabel>Main group {groupIndex + 1}</FormLabel>
+                      <FormLabel className="sr-only">Main group {groupIndex + 1}</FormLabel>
                       <FormControl>
-                        <Input {...field} />
+                        <Input placeholder="Group name" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
