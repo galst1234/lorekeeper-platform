@@ -117,8 +117,10 @@ Mirror the location files:
   - Prefetch `list<Entities>Options` in the loader in `src/routes/campaigns.$slug.tsx`.
   - In `src/layouts/campaign-shell.tsx`, add a `useSuspenseQuery` and a `NavItem` with a count badge and a `lucide-react` icon.
 - **Entity-link directives** (so `:<entity>[slug]` works in markdown fields):
-  - Add an entry to `ENTITY_KINDS` in `src/components/markdown/entity-registry.ts` (`type`, `label`, `routeTo`, `buildParams`). The directive type union and the parser's recognized names derive from this.
+  - Add an entry to `ENTITY_KINDS` in `src/components/markdown/entity-registry.ts` (`type`, `label`, `singularLabel`, `routeTo`, `buildParams`). The directive type union and the parser's recognized names derive from this.
   - In `src/components/markdown/use-entity-resolver.ts`, add a `useQuery(list<Entities>Options)` and a `toResolvedEntities("<entity>", ...)` line. The registry doesn't drive this file, so update it by hand.
+  - Add a body component using the generated `get<Entity>Options` and `useSuspenseQuery` to `src/components/entity-peek/entity-peek-drawer.tsx`, and register it in the exhaustive `PEEK_BODIES` map. Render its Info component with `readOnly` enabled, passing `titleAction` through and, if the entity has images, `media={<EntityPeekImage ... />}`. Markdown links open this drawer through `?peek=<type>:<slug>`.
+  - The Info component must accept `readOnly?: boolean` (default `false`), hiding edit/delete buttons and omitting the delete dialog when enabled. It also takes `titleAction?: ReactNode`, rendered right after the title (the drawer puts its full-page link there), and entities with images take `media?: ReactNode`, rendered below the tags.
 
 ## 8. Docs
 

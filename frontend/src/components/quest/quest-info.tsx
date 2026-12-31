@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { QuestResponse } from "@/api/generated";
 import {
   deleteQuestMutation,
@@ -20,9 +20,11 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 interface QuestInfoProps {
   quest: QuestResponse;
   campaignSlug: string;
+  readOnly?: boolean;
+  titleAction?: ReactNode;
 }
 
-export function QuestInfo({ quest, campaignSlug }: QuestInfoProps) {
+export function QuestInfo({ quest, campaignSlug, readOnly = false, titleAction }: QuestInfoProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -43,6 +45,7 @@ export function QuestInfo({ quest, campaignSlug }: QuestInfoProps) {
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-2 min-w-0">
           <h1 className="text-3xl font-bold">{quest.title}</h1>
+          {titleAction}
           {quest.restricted && (
             <RestrictedBadge
               campaignSlug={campaignSlug}
@@ -51,16 +54,18 @@ export function QuestInfo({ quest, campaignSlug }: QuestInfoProps) {
             />
           )}
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <Button variant="ghost" size="icon" asChild aria-label="Edit quest">
-            <Link to="/campaigns/$slug/quests/$questSlug/edit" params={{ slug: campaignSlug, questSlug: quest.slug }}>
-              <Pencil className="h-4 w-4" />
-            </Link>
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setDeleteOpen(true)} aria-label="Delete quest">
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
+        {!readOnly && (
+          <div className="flex items-center gap-1 shrink-0">
+            <Button variant="ghost" size="icon" asChild aria-label="Edit quest">
+              <Link to="/campaigns/$slug/quests/$questSlug/edit" params={{ slug: campaignSlug, questSlug: quest.slug }}>
+                <Pencil className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button variant="ghost" size="icon" onClick={() => setDeleteOpen(true)} aria-label="Delete quest">
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
+        )}
       </div>
 
       <QuestStatusLabel status={quest.status} className="mt-3" />
@@ -76,33 +81,35 @@ export function QuestInfo({ quest, campaignSlug }: QuestInfoProps) {
         )}
       </div>
 
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete "{quest.title}"?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">This cannot be undone.</p>
-          {deleteMutation.isError && <p className="text-sm text-destructive">Failed to delete. Please try again.</p>}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setDeleteOpen(false)}
-              disabled={deleteMutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => deleteMutation.mutate({ path: { slug: campaignSlug, quest_slug: quest.slug } })}
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? "Deleting…" : "Delete"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {!readOnly && (
+        <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete "{quest.title}"?</DialogTitle>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">This cannot be undone.</p>
+            {deleteMutation.isError && <p className="text-sm text-destructive">Failed to delete. Please try again.</p>}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setDeleteOpen(false)}
+                disabled={deleteMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => deleteMutation.mutate({ path: { slug: campaignSlug, quest_slug: quest.slug } })}
+                disabled={deleteMutation.isPending}
+              >
+                {deleteMutation.isPending ? "Deleting…" : "Delete"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -11,9 +11,15 @@ import {
 } from "@/api/generated/@tanstack/react-query.gen";
 import { CampaignLayout } from "@/layouts/campaign-layout";
 import { doesSessionExist, getCurrentUserOptions } from "@/lib/auth";
+import { formatEntityPeek, isPeekOnlyChange, parseEntityPeek } from "@/lib/entity-peek";
 
 export const Route = createFileRoute("/campaigns/$slug")({
-  beforeLoad: async ({ context, params }) => {
+  validateSearch: (search: Record<string, unknown>): { peek?: string } => {
+    const peek = parseEntityPeek(search.peek);
+    return peek ? { peek: formatEntityPeek(peek) } : {};
+  },
+  beforeLoad: async ({ context, params, cause, location }) => {
+    if (cause === "stay" && isPeekOnlyChange(context.getResolvedLocation(), location)) return;
     if (!(await doesSessionExist())) {
       context.queryClient.clear();
       throw redirect({ to: "/login" });

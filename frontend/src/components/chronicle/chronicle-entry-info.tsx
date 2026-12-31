@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { calendarEntriesQueryKey, calendarQueryOptions } from "@/api/calendar";
 import type { ChronicleEntryDetailResponse } from "@/api/generated";
 import { deleteChronicleEntryMutation, listChronicleEntriesQueryKey } from "@/api/generated/@tanstack/react-query.gen";
@@ -23,9 +23,11 @@ function formatOccurredAt(dateString: string): string {
 interface ChronicleEntryInfoProps {
   entry: ChronicleEntryDetailResponse;
   campaignSlug: string;
+  readOnly?: boolean;
+  titleAction?: ReactNode;
 }
 
-export function ChronicleEntryInfo({ entry, campaignSlug }: ChronicleEntryInfoProps) {
+export function ChronicleEntryInfo({ entry, campaignSlug, readOnly = false, titleAction }: ChronicleEntryInfoProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: calendar } = useQuery(calendarQueryOptions(campaignSlug));
@@ -46,6 +48,7 @@ export function ChronicleEntryInfo({ entry, campaignSlug }: ChronicleEntryInfoPr
         <div>
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-3xl font-bold">{entry.title}</h1>
+            {titleAction}
             {entry.restricted && (
               <RestrictedBadge
                 campaignSlug={campaignSlug}
@@ -63,20 +66,22 @@ export function ChronicleEntryInfo({ entry, campaignSlug }: ChronicleEntryInfoPr
             {entry.author?.display_name ?? "Unknown"}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="icon" asChild>
-            <Link
-              to="/campaigns/$slug/chronicle/$entrySlug/edit"
-              params={{ slug: campaignSlug, entrySlug: entry.slug }}
-              aria-label="Edit chronicle entry"
-            >
-              <Pencil className="h-4 w-4" />
-            </Link>
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setDeleteOpen(true)} aria-label="Delete chronicle entry">
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
+        {!readOnly && (
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="ghost" size="icon" asChild>
+              <Link
+                to="/campaigns/$slug/chronicle/$entrySlug/edit"
+                params={{ slug: campaignSlug, entrySlug: entry.slug }}
+                aria-label="Edit chronicle entry"
+              >
+                <Pencil className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button variant="ghost" size="icon" onClick={() => setDeleteOpen(true)} aria-label="Delete chronicle entry">
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
+        )}
       </div>
 
       <TagRow tags={entry.tags} className="mt-3" />
@@ -89,33 +94,35 @@ export function ChronicleEntryInfo({ entry, campaignSlug }: ChronicleEntryInfoPr
         )}
       </div>
 
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete "{entry.title}"?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">This cannot be undone.</p>
-          {deleteMutation.isError && <p className="text-sm text-destructive">Failed to delete. Please try again.</p>}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setDeleteOpen(false)}
-              disabled={deleteMutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => deleteMutation.mutate({ path: { slug: campaignSlug, entry_slug: entry.slug } })}
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? "Deleting..." : "Delete"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {!readOnly && (
+        <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete "{entry.title}"?</DialogTitle>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">This cannot be undone.</p>
+            {deleteMutation.isError && <p className="text-sm text-destructive">Failed to delete. Please try again.</p>}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setDeleteOpen(false)}
+                disabled={deleteMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => deleteMutation.mutate({ path: { slug: campaignSlug, entry_slug: entry.slug } })}
+                disabled={deleteMutation.isPending}
+              >
+                {deleteMutation.isPending ? "Deleting..." : "Delete"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
