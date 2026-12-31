@@ -1,13 +1,16 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import type { PeekLocation } from "./lib/entity-peek";
 import { routeTree } from "./routeTree.gen";
 
 export function createAppRouter(queryClient: QueryClient) {
-  return createRouter({
+  const router = createRouter({
     routeTree,
+    scrollRestoration: true,
     defaultPreloadStaleTime: 0,
-    context: { queryClient },
+    context: { queryClient, getResolvedLocation: (): PeekLocation | undefined => router.state.resolvedLocation },
   });
+  return router;
 }
 
 declare module "@tanstack/react-router" {
