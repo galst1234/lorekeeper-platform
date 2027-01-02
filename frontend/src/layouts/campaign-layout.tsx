@@ -8,8 +8,8 @@ export function CampaignLayout() {
   const { slug } = Route.useParams();
   return (
     <CampaignShell slug={slug}>
-      <Outlet key={slug} />
-      <EntityPeekDrawer key={slug} />
+      <Outlet key={`page:${slug}`} />
+      <EntityPeekDrawer key={`drawer:${slug}`} />
     </CampaignShell>
   );
 }

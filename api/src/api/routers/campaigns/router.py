@@ -9,6 +9,7 @@ from api.routers.campaigns import (
     members,
     quest_groups,
     quests,
+    secrets,
     tags,
 )
 from api.routers.campaigns.campaigns import detail_router, router
@@ -24,4 +25,5 @@ detail_router.include_router(chronicle.router)
 detail_router.include_router(calendar.router)
 detail_router.include_router(members.router)
 detail_router.include_router(tags.router)
+detail_router.include_router(secrets.router)
 router.include_router(detail_router)

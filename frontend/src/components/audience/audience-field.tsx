@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { audienceMemberName } from "@/components/audience/audience-label";
 import type { AudienceFormValues } from "@/components/audience/audience-submit";
 import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,9 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 interface AudienceFieldProps {
   campaignSlug: string;
+  everyoneLabel?: string;
+  entityAudience?: { audienceUserIds: string[]; kind: string };
 }
 
-export function AudienceField({ campaignSlug }: AudienceFieldProps) {
+export function AudienceField({ campaignSlug, everyoneLabel = "Everyone", entityAudience }: AudienceFieldProps) {
   const { control } = useFormContext<AudienceFormValues>();
   const restricted = useWatch({ control, name: "restricted" });
   const { members, currentUserId, requiredUserId } = useCampaignAudience(campaignSlug);
@@ -35,7 +38,7 @@ export function AudienceField({ campaignSlug }: AudienceFieldProps) {
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
-                <SelectItem value="everyone">Everyone</SelectItem>
+                <SelectItem value="everyone">{everyoneLabel}</SelectItem>
                 <SelectItem value="restricted">Restricted</SelectItem>
               </SelectContent>
             </Select>
@@ -72,8 +75,10 @@ export function AudienceField({ campaignSlug }: AudienceFieldProps) {
                             }}
                           />
                           <Label htmlFor={checkboxId}>
-                            {member.display_name ?? member.user_id}
-                            {member.user_id === currentUserId && " (you)"}
+                            {audienceMemberName(member, currentUserId)}
+                            {entityAudience && !entityAudience.audienceUserIds.includes(member.user_id) && (
+                              <span className="ml-2 text-muted-foreground">can't see this {entityAudience.kind}</span>
+                            )}
                           </Label>
                         </div>
                       );

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { getMeOptions, listMembersOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { audienceMemberName } from "@/components/audience/audience-label";
 import { badgeVariants } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ function RestrictedAudienceContent({ campaignSlug, audienceUserIds }: Omit<Restr
     return <p className="text-sm text-muted-foreground">Unable to load the audience.</p>;
   }
 
-  const audienceMembers = members.filter((member) => audienceUserIds.includes(member.user_id));
+  const audienceMembers = members.filter((member) => member.role !== "gm" && audienceUserIds.includes(member.user_id));
 
   return (
     <div className="space-y-2 text-sm">
@@ -41,10 +42,7 @@ function RestrictedAudienceContent({ campaignSlug, audienceUserIds }: Omit<Restr
       <ul className="space-y-1">
         <li>GM</li>
         {audienceMembers.map((member) => (
-          <li key={member.user_id}>
-            {member.display_name ?? member.user_id}
-            {member.user_id === currentUser.id && " (you)"}
-          </li>
+          <li key={member.user_id}>{audienceMemberName(member, currentUser.id)}</li>
         ))}
       </ul>
     </div>

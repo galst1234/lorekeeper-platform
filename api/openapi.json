@@ -3466,6 +3466,315 @@
           }
         }
       }
+    },
+    "/api/v1/campaigns/{slug}/entities/{entity_type}/{entity_slug}/secrets": {
+      "get": {
+        "tags": [
+          "Secrets"
+        ],
+        "summary": "List visible entity secrets",
+        "description": "List visible secrets in creation order, then ID. Hidden parents return 404.",
+        "operationId": "list_secrets",
+        "parameters": [
+          {
+            "name": "entity_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SecretEntityType"
+            }
+          },
+          {
+            "name": "entity_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entity Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SecretResponse"
+                  },
+                  "title": "Response List Secrets"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Secrets"
+        ],
+        "summary": "Create an entity secret",
+        "description": "Any member who sees the entity may create a secret with an independent audience.",
+        "operationId": "create_secret",
+        "parameters": [
+          {
+            "name": "entity_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SecretEntityType"
+            }
+          },
+          {
+            "name": "entity_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entity Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSecretRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{slug}/entities/{entity_type}/{entity_slug}/secrets/{secret_id}": {
+      "patch": {
+        "tags": [
+          "Secrets"
+        ],
+        "summary": "Update an entity secret",
+        "description": "Any member who sees the secret may edit it and its audience, retaining their own access.",
+        "operationId": "patch_secret",
+        "parameters": [
+          {
+            "name": "entity_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SecretEntityType"
+            }
+          },
+          {
+            "name": "secret_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Secret Id"
+            }
+          },
+          {
+            "name": "entity_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entity Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchSecretRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Secrets"
+        ],
+        "summary": "Delete an entity secret",
+        "description": "Any member who sees the secret may delete it. Hidden or missing resources return 404.",
+        "operationId": "delete_secret",
+        "parameters": [
+          {
+            "name": "entity_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SecretEntityType"
+            }
+          },
+          {
+            "name": "secret_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Secret Id"
+            }
+          },
+          {
+            "name": "entity_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entity Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4395,6 +4704,19 @@
       },
       "CreateCharacterRequest": {
         "properties": {
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": false
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "slug": {
             "type": "string",
             "maxLength": 100,
@@ -4408,19 +4730,6 @@
             },
             "type": "array",
             "title": "Tags"
-          },
-          "restricted": {
-            "type": "boolean",
-            "title": "Restricted",
-            "default": false
-          },
-          "audience_user_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "title": "Audience User Ids"
           },
           "name": {
             "type": "string",
@@ -4463,6 +4772,19 @@
       },
       "CreateChronicleEntryRequest": {
         "properties": {
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": false
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "slug": {
             "type": "string",
             "maxLength": 100,
@@ -4476,19 +4798,6 @@
             },
             "type": "array",
             "title": "Tags"
-          },
-          "restricted": {
-            "type": "boolean",
-            "title": "Restricted",
-            "default": false
-          },
-          "audience_user_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "title": "Audience User Ids"
           },
           "title": {
             "type": "string",
@@ -4553,6 +4862,19 @@
       },
       "CreateItemRequest": {
         "properties": {
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": false
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "slug": {
             "type": "string",
             "maxLength": 100,
@@ -4566,19 +4888,6 @@
             },
             "type": "array",
             "title": "Tags"
-          },
-          "restricted": {
-            "type": "boolean",
-            "title": "Restricted",
-            "default": false
-          },
-          "audience_user_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "title": "Audience User Ids"
           },
           "name": {
             "type": "string",
@@ -4616,6 +4925,19 @@
       },
       "CreateLocationRequest": {
         "properties": {
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": false
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "slug": {
             "type": "string",
             "maxLength": 100,
@@ -4629,19 +4951,6 @@
             },
             "type": "array",
             "title": "Tags"
-          },
-          "restricted": {
-            "type": "boolean",
-            "title": "Restricted",
-            "default": false
-          },
-          "audience_user_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "title": "Audience User Ids"
           },
           "name": {
             "type": "string",
@@ -4761,6 +5070,19 @@
       },
       "CreateMapRequest": {
         "properties": {
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": false
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "slug": {
             "type": "string",
             "maxLength": 100,
@@ -4774,19 +5096,6 @@
             },
             "type": "array",
             "title": "Tags"
-          },
-          "restricted": {
-            "type": "boolean",
-            "title": "Restricted",
-            "default": false
-          },
-          "audience_user_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "title": "Audience User Ids"
           },
           "name": {
             "type": "string",
@@ -4824,6 +5133,19 @@
       },
       "CreateQuestRequest": {
         "properties": {
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": false
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
           "slug": {
             "type": "string",
             "maxLength": 100,
@@ -4837,19 +5159,6 @@
             },
             "type": "array",
             "title": "Tags"
-          },
-          "restricted": {
-            "type": "boolean",
-            "title": "Restricted",
-            "default": false
-          },
-          "audience_user_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "title": "Audience User Ids"
           },
           "title": {
             "type": "string",
@@ -4899,6 +5208,50 @@
             "main-quest"
           ],
           "title": "Rescue the Miller"
+        }
+      },
+      "CreateSecretRequest": {
+        "properties": {
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": true
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "CreateSecretRequest",
+        "description": "Create markdown visible only to GMs by default, also retaining a player creator's access.",
+        "example": {
+          "audience_user_ids": [],
+          "content": "She serves the **Silver Court**.",
+          "restricted": true,
+          "title": "Hidden allegiance"
         }
       },
       "HTTPValidationError": {
@@ -5665,13 +6018,6 @@
       },
       "PatchCharacterRequest": {
         "properties": {
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
-          },
           "restricted": {
             "type": "boolean",
             "title": "Restricted"
@@ -5683,6 +6029,13 @@
             },
             "type": "array",
             "title": "Audience User Ids"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
           },
           "name": {
             "type": "string",
@@ -5719,13 +6072,6 @@
       },
       "PatchChronicleEntryRequest": {
         "properties": {
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
-          },
           "restricted": {
             "type": "boolean",
             "title": "Restricted"
@@ -5737,6 +6083,13 @@
             },
             "type": "array",
             "title": "Audience User Ids"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
           },
           "title": {
             "type": "string",
@@ -5794,13 +6147,6 @@
       },
       "PatchItemRequest": {
         "properties": {
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
-          },
           "restricted": {
             "type": "boolean",
             "title": "Restricted"
@@ -5812,6 +6158,13 @@
             },
             "type": "array",
             "title": "Audience User Ids"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
           },
           "name": {
             "type": "string",
@@ -5844,13 +6197,6 @@
       },
       "PatchLocationRequest": {
         "properties": {
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
-          },
           "restricted": {
             "type": "boolean",
             "title": "Restricted"
@@ -5862,6 +6208,13 @@
             },
             "type": "array",
             "title": "Audience User Ids"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
           },
           "name": {
             "type": "string",
@@ -5969,13 +6322,6 @@
       },
       "PatchMapRequest": {
         "properties": {
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
-          },
           "restricted": {
             "type": "boolean",
             "title": "Restricted"
@@ -5987,6 +6333,13 @@
             },
             "type": "array",
             "title": "Audience User Ids"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
           },
           "name": {
             "type": "string",
@@ -6035,13 +6388,6 @@
       },
       "PatchQuestRequest": {
         "properties": {
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tags"
-          },
           "restricted": {
             "type": "boolean",
             "title": "Restricted"
@@ -6053,6 +6399,13 @@
             },
             "type": "array",
             "title": "Audience User Ids"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
           },
           "title": {
             "type": "string",
@@ -6096,6 +6449,43 @@
             "main-quest"
           ],
           "title": "Rescue the Miller"
+        }
+      },
+      "PatchSecretRequest": {
+        "properties": {
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted"
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "title": "PatchSecretRequest",
+        "description": "Change supplied fields only; null or blank title clears it. Content cannot be blank.",
+        "example": {
+          "content": "Her allegiance has changed."
         }
       },
       "QuestGroupInput": {
@@ -6405,6 +6795,85 @@
           "name": "Main Quests"
         }
       },
+      "SecretEntityType": {
+        "type": "string",
+        "enum": [
+          "character",
+          "item",
+          "entry",
+          "location",
+          "map",
+          "quest"
+        ],
+        "title": "SecretEntityType"
+      },
+      "SecretResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted"
+          },
+          "audience_user_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Audience User Ids"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "content",
+          "restricted",
+          "audience_user_ids",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SecretResponse",
+        "description": "A visible secret, without parent entity data.",
+        "example": {
+          "audience_user_ids": [],
+          "content": "She serves the **Silver Court**.",
+          "created_at": "2024-01-15T10:00:00Z",
+          "id": "a4c2b1d0-e3f5-4789-abcd-ef0123456789",
+          "restricted": true,
+          "title": "Hidden allegiance",
+          "updated_at": "2024-01-15T10:00:00Z"
+        }
+      },
       "SpecialDay": {
         "properties": {
           "slug": {
@@ -6539,6 +7008,19 @@
       },
       "CampaignEntityCreateModel": {
         "properties": {
+          "restricted": {
+            "default": false,
+            "title": "Restricted",
+            "type": "boolean"
+          },
+          "audience_user_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Audience User Ids",
+            "type": "array"
+          },
           "slug": {
             "maxLength": 100,
             "minLength": 1,
@@ -6552,19 +7034,6 @@
             },
             "title": "Tags",
             "type": "array"
-          },
-          "restricted": {
-            "default": false,
-            "title": "Restricted",
-            "type": "boolean"
-          },
-          "audience_user_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Audience User Ids",
-            "type": "array"
           }
         },
         "required": [
@@ -6575,13 +7044,6 @@
       },
       "CampaignEntityPatchModel": {
         "properties": {
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Tags",
-            "type": "array"
-          },
           "restricted": {
             "title": "Restricted",
             "type": "boolean"
@@ -6592,6 +7054,13 @@
               "type": "string"
             },
             "title": "Audience User Ids",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
             "type": "array"
           }
         },
@@ -6648,6 +7117,10 @@
     {
       "name": "Invites",
       "description": "Invite links \u2014 generate, revoke, preview, and join via invite."
+    },
+    {
+      "name": "Secrets",
+      "description": "Markdown secrets with independent audiences on campaign entities."
     },
     {
       "name": "Tags",

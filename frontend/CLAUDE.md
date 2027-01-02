@@ -92,7 +92,8 @@ import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "
 
 Never manage form field values with plain `useState`.
 
-## Dialogs over inline forms
+## Forms in the page, dialogs for confirmations
 
-All create/edit/delete flows open a `Dialog`, or redirect to a dedicated page. Never use `window.confirm`. Never expand forms inline within a page.
-The map pin editor is an exception: it uses a card floating over the map to keep the map visible while editing; deletion still confirms in a `Dialog`.
+Create and edit forms live in the page: on a dedicated page for whole entities, or inline for smaller things that belong to a page, such as secrets. The map pin editor uses a card floating over the map.
+
+Use a `Dialog` for confirmations, such as deleting or discarding changes. Never put a create or edit form in a `Dialog`, and never use `window.confirm`.

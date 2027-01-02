@@ -4,21 +4,15 @@ from typing import Annotated
 
 from pydantic import MISSING, BaseModel, Field, StringConstraints, field_validator
 
+from api.routers.common.audience import AudienceCreateModel, AudiencePatchModel
 from api.services.common.tags import TagValidationError, normalize_tags
 
 _RESERVED_SLUGS = frozenset({"new"})
 
 
-class CampaignEntityCreateModel(BaseModel):
+class CampaignEntityCreateModel(AudienceCreateModel):
     slug: Annotated[str, StringConstraints(min_length=1, max_length=100, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*\z")]
     tags: list[str] = Field(default_factory=list)
-    restricted: bool = False
-    audience_user_ids: list[uuid.UUID] = Field(default_factory=list)
-
-    @field_validator("audience_user_ids")
-    @classmethod
-    def _deduplicate_audience(cls, value: list[uuid.UUID]) -> list[uuid.UUID]:
-        return list(dict.fromkeys(value))
 
     @field_validator("slug")
     @classmethod
@@ -36,17 +30,8 @@ class CampaignEntityCreateModel(BaseModel):
             raise ValueError(str(error)) from error
 
 
-class CampaignEntityPatchModel(BaseModel):
+class CampaignEntityPatchModel(AudiencePatchModel):
     tags: list[str] | MISSING = MISSING
-    restricted: bool | MISSING = MISSING
-    audience_user_ids: list[uuid.UUID] | MISSING = MISSING
-
-    @field_validator("audience_user_ids")
-    @classmethod
-    def _deduplicate_audience(cls, value: list[uuid.UUID] | MISSING) -> list[uuid.UUID] | MISSING:
-        if value is MISSING:
-            return value
-        return list(dict.fromkeys(value))
 
     @field_validator("tags")
     @classmethod

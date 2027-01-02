@@ -4,6 +4,7 @@ import { getItemOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { ItemInfo } from "@/components/item/item-info";
 import { ItemSidebarCard } from "@/components/item/item-sidebar-card";
 import { PageContainer } from "@/components/layout/page-container";
+import { SecretsSection } from "@/components/secret/secrets-section";
 
 const Route = getRouteApi("/campaigns/$slug/items/$itemSlug");
 
@@ -30,6 +31,7 @@ export function ItemDetailPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         <div className="md:col-span-2">
           <ItemInfo item={item} campaignSlug={slug} />
+          <SecretsSection key={`${slug}:item:${item.slug}`} campaignSlug={slug} entityType="item" entity={item} />
         </div>
         <div>
           <ItemSidebarCard item={item} />

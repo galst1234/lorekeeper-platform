@@ -14,7 +14,7 @@ All campaign-related lore entities — characters, items, chronicle entries, loc
 
 `restricted` and `audience_user_ids` drive visibility filtering: GMs see all lore; other members see unrestricted lore and restricted lore whose audience includes their user ID. Any member may restrict lore; audience validation retains non-GM requester access — see `api/src/api/services/common/visibility.py`.
 
-**Not campaign lore** (different rules apply): `User`, `UserAuthMethod`, `Campaign`, `CampaignMember`, `CampaignCalendar`, `QuestGroup`. These are account, campaign-structure, and campaign-configuration models, not per-campaign content.
+**Not campaign lore** (different rules apply): `User`, `UserAuthMethod`, `Campaign`, `CampaignMember`, `CampaignCalendar`, `QuestGroup`, `Secret`. Secrets are entity attachments with their own audience and exactly one parent entity FK, rather than campaign lore rows. These models provide account data, campaign structure/configuration, or entity attachments rather than standalone campaign lore.
 
 ## Importing models
 
