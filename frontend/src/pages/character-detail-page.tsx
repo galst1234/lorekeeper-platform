@@ -4,6 +4,7 @@ import { getCharacterOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { CharacterInfo } from "@/components/character/character-info";
 import { CharacterSidebarCard } from "@/components/character/character-sidebar-card";
 import { PageContainer } from "@/components/layout/page-container";
+import { SecretsSection } from "@/components/secret/secrets-section";
 
 const Route = getRouteApi("/campaigns/$slug/characters/$characterSlug");
 
@@ -30,6 +31,12 @@ export function CharacterDetailPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         <div className="md:col-span-2">
           <CharacterInfo character={character} campaignSlug={slug} />
+          <SecretsSection
+            key={`${slug}:character:${character.slug}`}
+            campaignSlug={slug}
+            entityType="character"
+            entity={character}
+          />
         </div>
         <div>
           <CharacterSidebarCard character={character} />

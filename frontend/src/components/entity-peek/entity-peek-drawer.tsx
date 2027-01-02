@@ -20,6 +20,7 @@ import { LazyMapViewer } from "@/components/map/common/lazy-map-viewer";
 import { MapInfo } from "@/components/map/map-info";
 import { ENTITY_KINDS, type EntityDirectiveType } from "@/components/markdown/entity-registry";
 import { QuestInfo } from "@/components/quest/quest-info";
+import { SecretsSection } from "@/components/secret/secrets-section";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,26 +45,44 @@ function CharacterPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyPr
     getCharacterOptions({ path: { slug: campaignSlug, character_slug: entitySlug } })
   );
   return (
-    <CharacterInfo
-      character={character}
-      campaignSlug={campaignSlug}
-      readOnly
-      titleAction={titleAction}
-      media={<EntityPeekImage imageUrl={character.image_url} name={character.name} />}
-    />
+    <div className="min-w-0 space-y-6">
+      <CharacterInfo
+        character={character}
+        campaignSlug={campaignSlug}
+        readOnly
+        titleAction={titleAction}
+        media={<EntityPeekImage imageUrl={character.image_url} name={character.name} />}
+      />
+      <SecretsSection
+        key={`${campaignSlug}:character:${character.slug}`}
+        campaignSlug={campaignSlug}
+        entityType="character"
+        entity={character}
+        readOnly
+      />
+    </div>
   );
 }
 
 function ItemPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyProps) {
   const { data: item } = useSuspenseQuery(getItemOptions({ path: { slug: campaignSlug, item_slug: entitySlug } }));
   return (
-    <ItemInfo
-      item={item}
-      campaignSlug={campaignSlug}
-      readOnly
-      titleAction={titleAction}
-      media={<EntityPeekImage imageUrl={item.image_url} name={item.name} />}
-    />
+    <div className="min-w-0 space-y-6">
+      <ItemInfo
+        item={item}
+        campaignSlug={campaignSlug}
+        readOnly
+        titleAction={titleAction}
+        media={<EntityPeekImage imageUrl={item.image_url} name={item.name} />}
+      />
+      <SecretsSection
+        key={`${campaignSlug}:item:${item.slug}`}
+        campaignSlug={campaignSlug}
+        entityType="item"
+        entity={item}
+        readOnly
+      />
+    </div>
   );
 }
 
@@ -71,7 +90,18 @@ function EntryPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyProps)
   const { data: entry } = useSuspenseQuery(
     getChronicleEntryOptions({ path: { slug: campaignSlug, entry_slug: entitySlug } })
   );
-  return <ChronicleEntryInfo entry={entry} campaignSlug={campaignSlug} readOnly titleAction={titleAction} />;
+  return (
+    <div className="min-w-0 space-y-6">
+      <ChronicleEntryInfo entry={entry} campaignSlug={campaignSlug} readOnly titleAction={titleAction} />
+      <SecretsSection
+        key={`${campaignSlug}:entry:${entry.slug}`}
+        campaignSlug={campaignSlug}
+        entityType="entry"
+        entity={entry}
+        readOnly
+      />
+    </div>
+  );
 }
 
 function LocationPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyProps) {
@@ -79,13 +109,22 @@ function LocationPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyPro
     getLocationOptions({ path: { slug: campaignSlug, location_slug: entitySlug } })
   );
   return (
-    <LocationInfo
-      location={location}
-      campaignSlug={campaignSlug}
-      readOnly
-      titleAction={titleAction}
-      media={<EntityPeekImage imageUrl={location.image_url} name={location.name} />}
-    />
+    <div className="min-w-0 space-y-6">
+      <LocationInfo
+        location={location}
+        campaignSlug={campaignSlug}
+        readOnly
+        titleAction={titleAction}
+        media={<EntityPeekImage imageUrl={location.image_url} name={location.name} />}
+      />
+      <SecretsSection
+        key={`${campaignSlug}:location:${location.slug}`}
+        campaignSlug={campaignSlug}
+        entityType="location"
+        entity={location}
+        readOnly
+      />
+    </div>
   );
 }
 
@@ -103,13 +142,31 @@ function MapPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyProps) {
       >
         <LazyMapViewer map={map} campaignSlug={campaignSlug} isEditing={false} readOnly heightClassName="h-80" />
       </Suspense>
+      <SecretsSection
+        key={`${campaignSlug}:map:${map.slug}`}
+        campaignSlug={campaignSlug}
+        entityType="map"
+        entity={map}
+        readOnly
+      />
     </div>
   );
 }
 
 function QuestPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyProps) {
   const { data: quest } = useSuspenseQuery(getQuestOptions({ path: { slug: campaignSlug, quest_slug: entitySlug } }));
-  return <QuestInfo quest={quest} campaignSlug={campaignSlug} readOnly titleAction={titleAction} />;
+  return (
+    <div className="min-w-0 space-y-6">
+      <QuestInfo quest={quest} campaignSlug={campaignSlug} readOnly titleAction={titleAction} />
+      <SecretsSection
+        key={`${campaignSlug}:quest:${quest.slug}`}
+        campaignSlug={campaignSlug}
+        entityType="quest"
+        entity={quest}
+        readOnly
+      />
+    </div>
+  );
 }
 
 const PEEK_BODIES: Record<EntityDirectiveType, ComponentType<PeekBodyProps>> = {

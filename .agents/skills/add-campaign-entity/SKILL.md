@@ -43,6 +43,8 @@ For lore entities, the export matters for one more reason. `services/tags.py` fi
 
 `build_<entity>` should accept `restricted`, `tags` and `image_key` (if applicable), so router tests can cover visibility and images. See `build_location`.
 
+Register the new type for secrets: add its directive name and model/FK mapping in `api/src/api/services/secrets.py`, add a nullable indexed cascading FK to `Secret`, and extend its exactly-one-parent check constraint. Autogenerate the migration and extend the parametrized secrets tests; the mapping guard must cover every `CampaignEntityBase` subclass.
+
 ## 3. Service — `api/src/api/services/<entities>.py`
 
 Mirror `services/locations.py`:
@@ -106,6 +108,7 @@ Mirror the location files:
   - `<entity>-detail-page.tsx`, which shows the `imageUploadFailed` notice
   - `<entity>-new-page.tsx`
   - `<entity>-edit-page.tsx`
+- **Secrets:** Render `SecretsSection` below the main content on the detail page and with `readOnly` in its peek drawer body. For maps, place it below the map viewer. Pass `campaignSlug`, the directive `entityType`, and the entity (including its audience), and key the section by campaign, entity type, and slug so inline form state resets between entities.
 - **Routes** in `src/routes/`:
   - `campaigns.$slug.<entities>.index.tsx`, with the `validateSearch` for `q`
   - `campaigns.$slug.<entities>.new.tsx`

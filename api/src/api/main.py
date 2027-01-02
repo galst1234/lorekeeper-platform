@@ -30,6 +30,7 @@ app = FastAPI(
         {"name": "Calendar", "description": "In-world calendar configuration and browsing for a campaign."},
         {"name": "Members", "description": "Campaign membership — list who is in a campaign."},
         {"name": "Invites", "description": "Invite links — generate, revoke, preview, and join via invite."},
+        {"name": "Secrets", "description": "Markdown secrets with independent audiences on campaign entities."},
         {"name": "Tags", "description": "Campaign-wide tag vocabulary"},
     ],
 )

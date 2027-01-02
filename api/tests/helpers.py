@@ -19,9 +19,11 @@ from api.models import (
     Quest,
     QuestGroup,
     QuestStatus,
+    Secret,
     User,
     UserAuthMethod,
 )
+from api.services.secrets import SECRET_ENTITY_MAPPING, SecretEntityType
 
 
 async def make_map_pin(
@@ -577,3 +579,49 @@ def build_chronicle_entry(
         created_at=now,
         updated_at=now,
     )
+
+
+def build_secret(
+    *,
+    entity_type: SecretEntityType = SecretEntityType.CHARACTER,
+    entity_id: uuid.UUID | None = None,
+    title: str | None = None,
+    content: str = "A hidden truth.",
+    restricted: bool = True,
+    audience_user_ids: list[uuid.UUID] | None = None,
+) -> Secret:
+    _, foreign_key = SECRET_ENTITY_MAPPING[entity_type]
+    now = datetime.now(UTC)
+    return Secret(
+        id=uuid.uuid4(),
+        **{foreign_key.key: entity_id or uuid.uuid4()},
+        title=title,
+        content=content,
+        restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
+        created_at=now,
+        updated_at=now,
+    )
+
+
+async def make_secret(
+    database_session: AsyncSession,
+    *,
+    entity_type: SecretEntityType = SecretEntityType.CHARACTER,
+    entity_id: uuid.UUID,
+    title: str | None = None,
+    content: str = "A hidden truth.",
+    restricted: bool = True,
+    audience_user_ids: list[uuid.UUID] | None = None,
+) -> Secret:
+    secret = build_secret(
+        entity_type=entity_type,
+        entity_id=entity_id,
+        title=title,
+        content=content,
+        restricted=restricted,
+        audience_user_ids=audience_user_ids,
+    )
+    database_session.add(secret)
+    await database_session.flush()
+    return secret

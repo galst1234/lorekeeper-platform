@@ -6,6 +6,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { LazyMapViewer } from "@/components/map/common/lazy-map-viewer";
 import { MapInfo } from "@/components/map/map-info";
 import { MapSidebarCard } from "@/components/map/map-sidebar-card";
+import { SecretsSection } from "@/components/secret/secrets-section";
 import { Button } from "@/components/ui/button";
 
 const Route = getRouteApi("/campaigns/$slug/maps/$mapSlug");
@@ -60,6 +61,7 @@ export function MapDetailPage() {
       >
         <LazyMapViewer map={map} campaignSlug={slug} isEditing={isEditingPins} />
       </Suspense>
+      <SecretsSection key={`${slug}:map:${map.slug}`} campaignSlug={slug} entityType="map" entity={map} />
     </PageContainer>
   );
 }
