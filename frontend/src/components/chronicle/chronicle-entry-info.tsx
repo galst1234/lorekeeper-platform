@@ -84,7 +84,7 @@ export function ChronicleEntryInfo({ entry, campaignSlug, readOnly = false, titl
         )}
       </div>
 
-      <TagRow tags={entry.tags} className="mt-3" />
+      <TagRow tags={entry.tags} campaignSlug={campaignSlug} entityType="entry" className="mt-3" />
 
       <div className="mt-6">
         {entry.body ? (

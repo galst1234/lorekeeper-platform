@@ -1,10 +1,5 @@
 import type { QuestGroupResponse, QuestResponse } from "@/api/generated";
 import { QUEST_STATUSES } from "@/components/quest/quest-status";
-import { matchesQuery } from "@/lib/search";
-
-export function filterQuests(quests: readonly QuestResponse[], query: string): QuestResponse[] {
-  return quests.filter((quest) => matchesQuery(quest.title, query));
-}
 
 export function bucketQuestsByStatus(quests: readonly QuestResponse[]) {
   return QUEST_STATUSES.map((status) => ({

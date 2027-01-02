@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { parseEntityListSearch } from "@/lib/entity-list-search";
 import { ItemsPage } from "@/pages/items-page";
 
 export const Route = createFileRoute("/campaigns/$slug/items/")({
-  validateSearch: (search: Record<string, unknown>): { q?: string } => ({
-    ...(typeof search.q === "string" && search.q.trim() !== "" ? { q: search.q } : {}),
-  }),
+  validateSearch: parseEntityListSearch,
   component: ItemsPage,
 });

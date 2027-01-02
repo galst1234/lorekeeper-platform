@@ -4,18 +4,18 @@ import { ChevronRight, Swords } from "lucide-react";
 import { listItemsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { matchesQuery } from "@/lib/search";
+import { describeNoMatches, type EntityListSearch, filterEntities } from "@/lib/entity-list-search";
 
 interface ItemsSectionProps {
   slug: string;
-  query?: string;
+  search: EntityListSearch;
 }
 
-export function ItemsSection({ slug, query = "" }: ItemsSectionProps) {
+export function ItemsSection({ slug, search }: ItemsSectionProps) {
   const { data: items } = useSuspenseQuery(listItemsOptions({ path: { slug } }));
 
-  const filtered = items.filter((item) => matchesQuery(item.name, query));
-  const noMatchText = `No matches for "${query}".`;
+  const filtered = filterEntities(items, search, (item) => item.name);
+  const noMatchText = describeNoMatches(search);
 
   return (
     <div>

@@ -2,14 +2,15 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { LocationsSection } from "@/components/location/locations-section";
+import { EntityListFilters } from "@/components/tags/entity-list-filters";
 import { Button } from "@/components/ui/button";
-import { SearchInput } from "@/components/ui/search-input";
+import { parseEntityListSearch } from "@/lib/entity-list-search";
 
 const Route = getRouteApi("/campaigns/$slug/locations/");
 
 export function LocationsPage() {
   const { slug } = Route.useParams();
-  const { q: query = "" } = Route.useSearch();
+  const search = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
@@ -23,13 +24,15 @@ export function LocationsPage() {
           </Link>
         </Button>
       </div>
-      <SearchInput
-        value={query}
-        onChange={(value) => navigate({ search: value.trim() ? { q: value } : {}, replace: true })}
-        placeholder="Search locations"
-        aria-label="Search locations"
+      <EntityListFilters
+        campaignSlug={slug}
+        search={search}
+        onSearchChange={(changes) =>
+          navigate({ search: (previous) => parseEntityListSearch({ ...previous, ...changes }), replace: true })
+        }
+        entityLabel="locations"
       />
-      <LocationsSection slug={slug} query={query} />
+      <LocationsSection slug={slug} search={search} />
     </PageContainer>
   );
 }

@@ -6,13 +6,14 @@ import type { QuestResponse } from "@/api/generated";
 import { listQuestGroupsOptions, listQuestsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { RestrictedBadge } from "@/components/audience/restricted-badge";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
-import { bucketQuestsByGroup, bucketQuestsByStatus, filterQuests } from "@/components/quest/quest-list";
+import { bucketQuestsByGroup, bucketQuestsByStatus } from "@/components/quest/quest-list";
 import { QUEST_STATUS_DETAILS, QuestStatusLabel } from "@/components/quest/quest-status";
 import { TagRow } from "@/components/tags/tag-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { describeNoMatches, type EntityListSearch, filterEntities } from "@/lib/entity-list-search";
 import { cn } from "@/lib/utils";
 
 function QuestRow({ quest, campaignSlug }: { quest: QuestResponse; campaignSlug: string }) {
@@ -39,7 +40,7 @@ function QuestRow({ quest, campaignSlug }: { quest: QuestResponse; campaignSlug:
             {quest.restricted && (
               <RestrictedBadge campaignSlug={campaignSlug} audienceUserIds={quest.audience_user_ids} />
             )}
-            <TagRow tags={quest.tags} />
+            <TagRow tags={quest.tags} campaignSlug={campaignSlug} entityType="quest" />
           </div>
         )}
         <CollapsibleContent className="space-y-4 border-t px-4 py-4">
@@ -93,15 +94,15 @@ export function QuestStatusSections({
   );
 }
 
-export function QuestsSection({ slug, query = "" }: { slug: string; query?: string }) {
+export function QuestsSection({ slug, search }: { slug: string; search: EntityListSearch }) {
   const { data: quests } = useSuspenseQuery(listQuestsOptions({ path: { slug } }));
   const { data: questGroups } = useSuspenseQuery(listQuestGroupsOptions({ path: { slug } }));
-  const filteredQuests = filterQuests(quests, query);
+  const filteredQuests = filterEntities(quests, search, (quest) => quest.title);
   const buckets = bucketQuestsByGroup(filteredQuests, questGroups.groups);
 
   return filteredQuests.length === 0 ? (
     <p className="text-sm text-muted-foreground italic">
-      {quests.length === 0 ? "No quests yet." : `No matches for "${query}".`}
+      {quests.length === 0 ? "No quests yet." : describeNoMatches(search)}
     </p>
   ) : questGroups.groups.length === 0 ? (
     <QuestStatusSections quests={filteredQuests} campaignSlug={slug} />

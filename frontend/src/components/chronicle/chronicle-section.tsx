@@ -7,7 +7,7 @@ import { MarkdownExcerpt } from "@/components/markdown/markdown-excerpt";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatInWorldDateRange } from "@/lib/calendar";
-import { matchesQuery } from "@/lib/search";
+import { describeNoMatches, type EntityListSearch, filterEntities } from "@/lib/entity-list-search";
 
 function formatOccurredAt(dateString: string): string {
   return new Date(dateString).toLocaleDateString(undefined, {
@@ -19,15 +19,15 @@ function formatOccurredAt(dateString: string): string {
 
 interface ChronicleSectionProps {
   slug: string;
-  query?: string;
+  search: EntityListSearch;
 }
 
-export function ChronicleSection({ slug, query = "" }: ChronicleSectionProps) {
+export function ChronicleSection({ slug, search }: ChronicleSectionProps) {
   const { data: entries } = useSuspenseQuery(listChronicleEntriesOptions({ path: { slug } }));
   const { data: calendar } = useQuery(calendarQueryOptions(slug));
 
-  const filtered = entries.filter((entry) => matchesQuery(entry.title, query));
-  const noMatchText = `No matches for "${query}".`;
+  const filtered = filterEntities(entries, search, (entry) => entry.title);
+  const noMatchText = describeNoMatches(search);
 
   return (
     <div>
