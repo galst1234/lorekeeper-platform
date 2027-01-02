@@ -99,7 +99,7 @@ Mirror the location files:
 - **Components** in `src/components/<entity>/`:
   - `<entity>-info.tsx`
   - `<entity>-sidebar-card.tsx`
-  - `<entity>-page-editor.tsx`: react-hook-form, `EntityImageField`, `TagInput` and a restricted toggle. If the image upload fails after saving, it navigates with `state: { imageUploadFailed: true }`.
+  - `<entity>-page-editor.tsx`: react-hook-form, `EntityImageField`, `TagInput` and a restricted toggle. Keep the draft wiring (`FormDraftGate`, `useFormDraft`, `FormDraftNotice`) and add the entity to `DraftEntityType` in `src/lib/form-draft.ts`, so unsaved changes survive a refresh. If the image upload fails after saving, it navigates with `state: { imageUploadFailed: true }`.
   - `<entities>-section.tsx`: the list, with a `SearchInput` filtered through `matchesQuery` from `src/lib/search.ts`.
 - **Pages** in `src/pages/`:
   - `<entities>-page.tsx`
