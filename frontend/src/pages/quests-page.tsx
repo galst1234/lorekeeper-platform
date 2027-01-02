@@ -2,14 +2,15 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { QuestsSection } from "@/components/quest/quests-section";
+import { EntityListFilters } from "@/components/tags/entity-list-filters";
 import { Button } from "@/components/ui/button";
-import { SearchInput } from "@/components/ui/search-input";
+import { parseEntityListSearch } from "@/lib/entity-list-search";
 
 const Route = getRouteApi("/campaigns/$slug/quests/");
 
 export function QuestsPage() {
   const { slug } = Route.useParams();
-  const { q: query = "" } = Route.useSearch();
+  const search = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
@@ -23,13 +24,15 @@ export function QuestsPage() {
           </Link>
         </Button>
       </div>
-      <SearchInput
-        value={query}
-        onChange={(value) => navigate({ search: value.trim() ? { q: value } : {}, replace: true })}
-        placeholder="Search quests"
-        aria-label="Search quests"
+      <EntityListFilters
+        campaignSlug={slug}
+        search={search}
+        onSearchChange={(changes) =>
+          navigate({ search: (previous) => parseEntityListSearch({ ...previous, ...changes }), replace: true })
+        }
+        entityLabel="quests"
       />
-      <QuestsSection slug={slug} query={query} />
+      <QuestsSection slug={slug} search={search} />
     </PageContainer>
   );
 }

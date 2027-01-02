@@ -4,18 +4,18 @@ import { ChevronRight, MapPin } from "lucide-react";
 import { listLocationsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { matchesQuery } from "@/lib/search";
+import { describeNoMatches, type EntityListSearch, filterEntities } from "@/lib/entity-list-search";
 
 interface LocationsSectionProps {
   slug: string;
-  query?: string;
+  search: EntityListSearch;
 }
 
-export function LocationsSection({ slug, query = "" }: LocationsSectionProps) {
+export function LocationsSection({ slug, search }: LocationsSectionProps) {
   const { data: locations } = useSuspenseQuery(listLocationsOptions({ path: { slug } }));
 
-  const filtered = locations.filter((location) => matchesQuery(location.name, query));
-  const noMatchText = `No matches for "${query}".`;
+  const filtered = filterEntities(locations, search, (location) => location.name);
+  const noMatchText = describeNoMatches(search);
 
   return (
     <div>

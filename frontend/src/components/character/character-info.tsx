@@ -66,7 +66,7 @@ export function CharacterInfo({ character, campaignSlug, readOnly = false, title
         )}
       </div>
 
-      <TagRow tags={character.tags} className="mt-3" />
+      <TagRow tags={character.tags} campaignSlug={campaignSlug} entityType="character" className="mt-3" />
 
       {media}
 

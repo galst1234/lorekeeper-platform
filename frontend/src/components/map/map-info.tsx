@@ -58,7 +58,7 @@ export function MapInfo({ map, campaignSlug, readOnly = false, titleAction }: Ma
         )}
       </div>
 
-      <TagRow tags={map.tags} className="mt-3" />
+      <TagRow tags={map.tags} campaignSlug={campaignSlug} entityType="map" className="mt-3" />
 
       <div className="mt-4">
         {map.description ? (

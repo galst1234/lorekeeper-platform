@@ -62,7 +62,7 @@ export function LocationInfo({ location, campaignSlug, readOnly = false, titleAc
         )}
       </div>
 
-      <TagRow tags={location.tags} className="mt-3" />
+      <TagRow tags={location.tags} campaignSlug={campaignSlug} entityType="location" className="mt-3" />
 
       {media}
 

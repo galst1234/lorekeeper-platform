@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Command, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { useHorizontalScrollFade } from "@/hooks/use-horizontal-scroll-fade";
 import { cn } from "@/lib/utils";
 
 interface TagInputProps {
@@ -21,11 +22,10 @@ export function TagInput({ value, onChange, suggestions, placeholder, ...rest }:
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
   const [focusedTagIndex, setFocusedTagIndex] = useState<number | null>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const baseId = useId();
+  const scrollFadeStyle = useHorizontalScrollFade(containerRef, value.length);
 
   function scrollToInput() {
     const container = containerRef.current;
@@ -38,31 +38,6 @@ export function TagInput({ value, onChange, suggestions, placeholder, ...rest }:
   }, [value, focusedTagIndex]);
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    if (value.length === 0) {
-      setCanScrollLeft(false);
-      setCanScrollRight(false);
-      return;
-    }
-    setCanScrollLeft(container.scrollLeft > 1);
-    setCanScrollRight(container.scrollLeft < container.scrollWidth - container.clientWidth - 1);
-  }, [value]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    function handleScroll() {
-      if (!container) return;
-      setCanScrollLeft(container.scrollLeft > 1);
-      setCanScrollRight(container.scrollLeft < container.scrollWidth - container.clientWidth - 1);
-    }
-    handleScroll();
-    container.addEventListener("scroll", handleScroll, { passive: true });
-    return () => container.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  useEffect(() => {
     if (focusedTagIndex === null) return;
     const container = containerRef.current;
     if (!container) return;
@@ -73,21 +48,6 @@ export function TagInput({ value, onChange, suggestions, placeholder, ...rest }:
     const tagElement = container.querySelector<HTMLElement>(`[data-tag-index="${focusedTagIndex}"]`);
     tagElement?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [focusedTagIndex]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    function handleWheel(event: WheelEvent) {
-      if (event.deltaY === 0 || !container) return;
-      const maxScrollLeft = container.scrollWidth - container.clientWidth;
-      const nextScrollLeft = container.scrollLeft + event.deltaY;
-      if (maxScrollLeft <= 0 || nextScrollLeft < 0 || nextScrollLeft > maxScrollLeft) return;
-      event.preventDefault();
-      container.scrollLeft = nextScrollLeft;
-    }
-    container.addEventListener("wheel", handleWheel, { passive: false });
-    return () => container.removeEventListener("wheel", handleWheel);
-  }, []);
 
   function addTag(raw: string) {
     const tag = raw.trim().toLowerCase();
@@ -108,7 +68,6 @@ export function TagInput({ value, onChange, suggestions, placeholder, ...rest }:
   const showCreateOption =
     normalizedDraft !== "" && !value.includes(normalizedDraft) && filteredSuggestions.length === 0;
   const hasOptions = showCreateOption || filteredSuggestions.length > 0;
-  const maskImage = `linear-gradient(to right, ${canScrollLeft ? "transparent" : "black"} 0, black 12px, black calc(100% - 12px), ${canScrollRight ? "transparent" : "black"} 100%)`;
 
   return (
     <Command shouldFilter={false} className="overflow-visible bg-transparent">
@@ -116,7 +75,7 @@ export function TagInput({ value, onChange, suggestions, placeholder, ...rest }:
         <PopoverAnchor asChild>
           <div
             ref={containerRef}
-            style={{ maskImage, WebkitMaskImage: maskImage }}
+            style={scrollFadeStyle}
             role="listbox"
             aria-label="Selected tags"
             className="flex h-10 items-center gap-1.5 overflow-x-auto overflow-y-hidden rounded-md border border-input px-3 py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

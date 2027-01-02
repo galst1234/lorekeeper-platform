@@ -59,7 +59,7 @@ export function ItemInfo({ item, campaignSlug, readOnly = false, titleAction, me
         )}
       </div>
 
-      <TagRow tags={item.tags} className="mt-3" />
+      <TagRow tags={item.tags} campaignSlug={campaignSlug} entityType="item" className="mt-3" />
 
       {media}
 

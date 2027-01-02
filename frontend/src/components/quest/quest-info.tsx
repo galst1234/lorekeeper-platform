@@ -71,7 +71,7 @@ export function QuestInfo({ quest, campaignSlug, readOnly = false, titleAction }
       <QuestStatusLabel status={quest.status} className="mt-3" />
       {groupPath && <p className="mt-3 text-sm text-muted-foreground">{groupPath}</p>}
 
-      <TagRow tags={quest.tags} className="mt-3" />
+      <TagRow tags={quest.tags} campaignSlug={campaignSlug} entityType="quest" className="mt-3" />
 
       <div className="mt-4">
         {quest.description ? (
