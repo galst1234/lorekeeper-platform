@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { setupApiClient } from "./api/setup-client";
 import { initSuperTokens } from "./lib/auth";
 import { createAppRouter } from "./router";
 
@@ -16,6 +17,7 @@ Sentry.init({
 });
 
 initSuperTokens();
+setupApiClient();
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const router = createAppRouter(queryClient);
