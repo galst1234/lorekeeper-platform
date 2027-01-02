@@ -6,6 +6,7 @@ import {
   draftLifetime,
   type FormDraft,
   formDraftKey,
+  hasUnsavedChanges,
   parseFormDraft,
   pruneFormDrafts,
   readFormDraft,
@@ -171,4 +172,15 @@ test("unavailable, quota-limited, and throwing storage is harmless", () => {
     assert.doesNotThrow(() => removeFormDraft(storage, "draft:test"));
     assert.doesNotThrow(() => pruneFormDrafts(storage, now));
   }
+});
+
+test("unsaved changes ignore the automatic advance-date tick but keep an explicit untick", () => {
+  const baseline = { title: "Arrival", advanceCurrentDate: false };
+  const unchanged = { image: "unchanged", canAdvance: true } as const;
+  assert.equal(hasUnsavedChanges(baseline, { ...baseline, advanceCurrentDate: true }, unchanged), false);
+  assert.equal(hasUnsavedChanges(baseline, baseline, unchanged), true);
+  assert.equal(hasUnsavedChanges(baseline, baseline, { ...unchanged, canAdvance: false }), false);
+  assert.equal(hasUnsavedChanges(baseline, { ...baseline, title: "Departure" }, { image: "unchanged" }), true);
+  assert.equal(hasUnsavedChanges(baseline, baseline, { image: "removed" }), true);
+  assert.equal(hasUnsavedChanges(baseline, baseline, { image: "selected" }), false);
 });

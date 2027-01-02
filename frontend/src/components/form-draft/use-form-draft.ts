@@ -1,17 +1,7 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import type { FieldValues, UseFormReturn } from "react-hook-form";
-import { type FormDraft, removeFormDraft, writeFormDraft } from "@/lib/form-draft";
+import { type FormDraft, hasUnsavedChanges, removeFormDraft, writeFormDraft } from "@/lib/form-draft";
 import { draftStorage } from "./form-draft-gate";
-
-function comparableValues(values: FieldValues) {
-  return JSON.stringify(
-    Object.fromEntries(
-      Object.entries(values)
-        .filter(([key]) => key !== "advanceCurrentDate")
-        .sort(([first], [second]) => first.localeCompare(second))
-    )
-  );
-}
 
 export function useFormDraft<Values extends FieldValues>({
   form,
@@ -33,7 +23,6 @@ export function useFormDraft<Values extends FieldValues>({
   const latest = useRef({ slugEdited, image, canAdvance });
   latest.current = { slugEdited, image, canAdvance };
   const [persistence] = useState(() => {
-    const baselineValues = comparableValues(baseline);
     let stopped = false;
     let pending = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,10 +32,10 @@ export function useFormDraft<Values extends FieldValues>({
       pending = false;
       const values = form.getValues();
       const metadata = latest.current;
-      if (comparableValues(values) === baselineValues && metadata.image !== "removed") {
-        removeFormDraft(draftStorage(), draftKey);
-      } else {
+      if (hasUnsavedChanges(baseline, values, metadata)) {
         writeFormDraft(draftStorage(), draftKey, { savedAt: Date.now(), baseUpdatedAt, values, ...metadata });
+      } else {
+        removeFormDraft(draftStorage(), draftKey);
       }
     };
     return {

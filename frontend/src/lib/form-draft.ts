@@ -81,3 +81,26 @@ export function pruneFormDrafts(storage: DraftStorage | null, now = Date.now()):
     }
   } catch {}
 }
+
+function comparableValues(values: Record<string, unknown>): string {
+  return JSON.stringify(
+    Object.fromEntries(
+      Object.entries(values)
+        .filter(([key]) => key !== "advanceCurrentDate")
+        .sort(([first], [second]) => first.localeCompare(second))
+    )
+  );
+}
+
+// The editor ticks advanceCurrentDate itself whenever advancing is possible, so only an unticked box is the user's choice.
+export function hasUnsavedChanges(
+  baseline: Record<string, unknown>,
+  values: Record<string, unknown>,
+  { image, canAdvance }: Pick<FormDraft<unknown>, "image" | "canAdvance">
+): boolean {
+  return (
+    image === "removed" ||
+    (canAdvance === true && values.advanceCurrentDate === false) ||
+    comparableValues(baseline) !== comparableValues(values)
+  );
+}
