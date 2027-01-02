@@ -56,6 +56,9 @@ export function PinEditor({
       icon: pin.icon,
     },
   });
+  const isRestricted = (locationSlug: string | undefined) =>
+    Boolean(locations.data?.find((location) => location.slug === locationSlug)?.restricted);
+  const losesRestriction = isRestricted(pin.location?.slug) && !isRestricted(form.watch("locationSlug"));
   const pending = updatePin.isPending || deletePin.isPending;
   const error = updatePin.error ?? locations.error;
 
@@ -116,6 +119,11 @@ export function PinEditor({
                   ))}
                 </SelectContent>
               </Select>
+              {losesRestriction && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  The current location is restricted. After saving, everyone who can see the map will see this pin.
+                </p>
+              )}
               <FormMessage />
             </FormItem>
           )}

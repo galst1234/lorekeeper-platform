@@ -85,6 +85,11 @@ export function LocationInfo({ location, campaignSlug, readOnly = false, titleAc
               <DialogTitle>Delete "{location.name}"?</DialogTitle>
             </DialogHeader>
             <p className="text-sm text-muted-foreground">This cannot be undone.</p>
+            {location.restricted && (
+              <p className="text-sm text-muted-foreground">
+                Map pins linked to this restricted location will stay, and everyone who can see the map will see them.
+              </p>
+            )}
             {deleteMutation.isError && <p className="text-sm text-destructive">Failed to delete. Please try again.</p>}
             <DialogFooter>
               <Button
