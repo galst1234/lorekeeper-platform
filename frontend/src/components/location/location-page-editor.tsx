@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { MapPin } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { LocationResponse } from "@/api/generated";
@@ -15,6 +15,8 @@ import {
 import { AudienceField } from "@/components/audience/audience-field";
 import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit";
 import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
+import { type DraftFormProps, FormDraftGate, FormDraftNotice } from "@/components/form-draft/form-draft-gate";
+import { restoredAudienceUserIds, useFormDraft } from "@/components/form-draft/use-form-draft";
 import { EntityImageField } from "@/components/image/entity-image-field";
 import { PageContainer } from "@/components/layout/page-container";
 import { MarkdownEditor } from "@/components/markdown/markdown-editor";
@@ -24,6 +26,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TagInput } from "@/components/ui/tag-input";
+import { formDraftKey } from "@/lib/form-draft";
 import { cn, getErrorDetail, getErrorMessage } from "@/lib/utils";
 
 type LocationPageEditorProps =
@@ -75,22 +78,63 @@ function editDefaultValues(location: LocationResponse): EditorFormValues {
 }
 
 export function LocationPageEditor(props: LocationPageEditorProps) {
+  const entity = props.mode === "edit" ? props.location : null;
+  const draftKey = formDraftKey(props.campaignSlug, "location", entity?.slug);
+  return (
+    <FormDraftGate key={draftKey} draftKey={draftKey} schema={editorSchema} updatedAt={entity?.updated_at ?? null}>
+      {(draftProperties) => <LocationEditorForm {...props} {...draftProperties} />}
+    </FormDraftGate>
+  );
+}
+
+function LocationEditorForm(props: LocationPageEditorProps & DraftFormProps<EditorFormValues>) {
+  const { draft, draftKey, discardDraft } = props;
   const { campaignSlug, mode } = props;
   const location = mode === "edit" ? props.location : null;
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [slugEdited, setSlugEdited] = useState(false);
+  const [slugEdited, setSlugEdited] = useState(draft?.slugEdited ?? false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
-  const [imageRemoved, setImageRemoved] = useState(false);
-  const { requiredUserId } = useCampaignAudience(campaignSlug);
+  const [imageRemoved, setImageRemoved] = useState(draft?.image === "removed");
+  const { requiredUserId, members } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
 
-  const defaultValues = useMemo(() => (location ? editDefaultValues(location) : createDefaultValues()), [location]);
+  const [baseline] = useState(() => (location ? editDefaultValues(location) : createDefaultValues()));
+  const [defaultValues] = useState(() => {
+    if (!draft) return baseline;
+    return {
+      ...draft.values,
+      audienceUserIds: restoredAudienceUserIds(
+        draft.values.audienceUserIds,
+        members,
+        location?.audience_user_ids ?? []
+      ),
+    };
+  });
 
   const form = useForm<EditorFormValues>({
     resolver: zodResolver(editorSchema),
     defaultValues,
   });
+
+  const { clear, onCancel } = useFormDraft({
+    form,
+    draftKey,
+    baseline,
+    baseUpdatedAt: location?.updated_at ?? null,
+    slugEdited,
+    image: pendingImageFile
+      ? "selected"
+      : imageRemoved
+        ? "removed"
+        : draft?.image === "selected"
+          ? "selected"
+          : "unchanged",
+  });
+  const onDiscard = () => {
+    clear();
+    discardDraft();
+  };
 
   const nameValue = form.watch("name");
 
@@ -150,6 +194,7 @@ export function LocationPageEditor(props: LocationPageEditorProps) {
       }
     },
     onSuccess: async ({ savedLocation, imageUploadFailed }) => {
+      clear();
       await queryClient.invalidateQueries({
         queryKey: listLocationsQueryKey({ path: { slug: campaignSlug } }),
       });
@@ -199,6 +244,7 @@ export function LocationPageEditor(props: LocationPageEditorProps) {
 
       <div className="mb-6">
         <h1 className="text-3xl font-bold">{isEditing ? "Edit Location" : "Create Location"}</h1>
+        <FormDraftNotice draft={draft} onDiscard={onDiscard} />
       </div>
 
       <Form {...form}>
@@ -318,7 +364,7 @@ export function LocationPageEditor(props: LocationPageEditorProps) {
           )}
 
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" asChild>
+            <Button type="button" variant="ghost" asChild onClick={onCancel}>
               {location ? (
                 <Link
                   to="/campaigns/$slug/locations/$locationSlug"

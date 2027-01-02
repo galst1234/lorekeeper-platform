@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { calendarEntriesQueryKey, calendarQueryOptions } from "@/api/calendar";
@@ -17,6 +17,8 @@ import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit"
 import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
 import { CalendarLoadError } from "@/components/calendar/calendar-load-error";
 import { ChronicleInWorldDateFields } from "@/components/chronicle/chronicle-in-world-date-fields";
+import { type DraftFormProps, FormDraftGate, FormDraftNotice } from "@/components/form-draft/form-draft-gate";
+import { restoredAudienceUserIds, useFormDraft } from "@/components/form-draft/use-form-draft";
 import { PageContainer } from "@/components/layout/page-container";
 import { MarkdownEditor } from "@/components/markdown/markdown-editor";
 import { Button } from "@/components/ui/button";
@@ -25,6 +27,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { TagInput } from "@/components/ui/tag-input";
 import { datetimeLocalToIso, toDatetimeLocalValue } from "@/lib/datetime";
+import { formDraftKey } from "@/lib/form-draft";
 import { getErrorMessage } from "@/lib/utils";
 
 type ChronicleEntryPageEditorProps =
@@ -104,12 +107,23 @@ function editDefaultValues(entry: ChronicleEntryDetailResponse): EditorFormValue
 }
 
 export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
+  const entity = props.mode === "edit" ? props.entry : null;
+  const draftKey = formDraftKey(props.campaignSlug, "chronicle", entity?.slug);
+  return (
+    <FormDraftGate key={draftKey} draftKey={draftKey} schema={editorSchema} updatedAt={entity?.updated_at ?? null}>
+      {(draftProperties) => <ChronicleEntryEditorForm {...props} {...draftProperties} />}
+    </FormDraftGate>
+  );
+}
+
+function ChronicleEntryEditorForm(props: ChronicleEntryPageEditorProps & DraftFormProps<EditorFormValues>) {
+  const { draft, draftKey, discardDraft } = props;
   const { campaignSlug, mode } = props;
   const entry = mode === "edit" ? props.entry : null;
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [slugEdited, setSlugEdited] = useState(false);
-  const { requiredUserId } = useCampaignAudience(campaignSlug);
+  const [slugEdited, setSlugEdited] = useState(draft?.slugEdited ?? false);
+  const { requiredUserId, members } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
   const {
     data: calendar,
@@ -119,7 +133,14 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
   } = useQuery(calendarQueryOptions(campaignSlug));
   const pickerErrors = useRef<{ startDay: string | null; endDay: string | null }>({ startDay: null, endDay: null });
 
-  const defaultValues = useMemo(() => (entry ? editDefaultValues(entry) : createDefaultValues()), [entry]);
+  const [baseline] = useState(() => (entry ? editDefaultValues(entry) : createDefaultValues()));
+  const [defaultValues] = useState(() => {
+    if (!draft) return baseline;
+    return {
+      ...draft.values,
+      audienceUserIds: restoredAudienceUserIds(draft.values.audienceUserIds, members, entry?.audience_user_ids ?? []),
+    };
+  });
 
   const form = useForm<EditorFormValues>({
     resolver: async (values, context, options) => {
@@ -143,9 +164,42 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
     calendar && startDay !== null && effectiveEndDay !== null && effectiveEndDay > calendar.current_day
   );
 
+  const { clear, onCancel } = useFormDraft({
+    form,
+    draftKey,
+    baseline,
+    baseUpdatedAt: entry?.updated_at ?? null,
+    slugEdited,
+    canAdvance: calendar ? canAdvance : (draft?.canAdvance ?? false),
+  });
+  const onDiscard = () => {
+    clear();
+    discardDraft();
+  };
+
+  const restoredAdvance = useRef<{ startDay: number | null; endDay: number | null; value: boolean } | null>(
+    draft
+      ? {
+          startDay: draft.values.startDay,
+          endDay: draft.values.endDay,
+          value: draft.canAdvance ? draft.values.advanceCurrentDate : true,
+        }
+      : null
+  );
+  const previousCanAdvance = useRef<boolean | null>(null);
+
   useEffect(() => {
-    form.setValue("advanceCurrentDate", canAdvance);
-  }, [canAdvance, form]);
+    const restored = restoredAdvance.current;
+    if (restored && (startDay !== restored.startDay || endDay !== restored.endDay)) restoredAdvance.current = null;
+    if (!calendar || previousCanAdvance.current === canAdvance) return;
+    previousCanAdvance.current = canAdvance;
+    if (canAdvance && restoredAdvance.current) {
+      form.setValue("advanceCurrentDate", restoredAdvance.current.value);
+      restoredAdvance.current = null;
+    } else {
+      form.setValue("advanceCurrentDate", canAdvance);
+    }
+  }, [calendar, canAdvance, startDay, endDay, form]);
 
   const onPickerValidation = useCallback(
     (fieldName: "startDay" | "endDay", message: string | null) => {
@@ -213,6 +267,7 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
       return { savedEntry: data, advanceCurrentDate };
     },
     onSuccess: async ({ savedEntry, advanceCurrentDate }) => {
+      clear();
       await queryClient.invalidateQueries({ queryKey: calendarEntriesQueryKey(campaignSlug) });
       if (advanceCurrentDate) {
         await queryClient.invalidateQueries(calendarQueryOptions(campaignSlug));
@@ -256,6 +311,7 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
 
       <div className="mb-6">
         <h1 className="text-3xl font-bold">{isEditing ? "Edit Chronicle Entry" : "Create Chronicle Entry"}</h1>
+        <FormDraftNotice draft={draft} onDiscard={onDiscard} />
       </div>
 
       <Form {...form}>
@@ -372,7 +428,7 @@ export function ChronicleEntryPageEditor(props: ChronicleEntryPageEditorProps) {
           )}
 
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" asChild>
+            <Button type="button" variant="ghost" asChild onClick={onCancel}>
               {entry ? (
                 <Link to="/campaigns/$slug/chronicle/$entrySlug" params={{ slug: campaignSlug, entrySlug: entry.slug }}>
                   Cancel

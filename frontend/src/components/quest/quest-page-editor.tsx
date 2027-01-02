@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { QuestResponse } from "@/api/generated";
@@ -16,6 +16,8 @@ import {
 import { AudienceField } from "@/components/audience/audience-field";
 import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit";
 import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
+import { type DraftFormProps, FormDraftGate, FormDraftNotice } from "@/components/form-draft/form-draft-gate";
+import { restoredAudienceUserIds, useFormDraft } from "@/components/form-draft/use-form-draft";
 import { PageContainer } from "@/components/layout/page-container";
 import { MarkdownEditor } from "@/components/markdown/markdown-editor";
 import { questGroupOptions } from "@/components/quest/quest-list";
@@ -25,6 +27,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
+import { formDraftKey } from "@/lib/form-draft";
 import { cn, getErrorDetail, getErrorMessage } from "@/lib/utils";
 
 type QuestPageEditorProps =
@@ -89,21 +92,52 @@ function editDefaultValues(quest: QuestResponse): EditorFormValues {
 }
 
 export function QuestPageEditor(props: QuestPageEditorProps) {
+  const entity = props.mode === "edit" ? props.quest : null;
+  const draftKey = formDraftKey(props.campaignSlug, "quest", entity?.slug);
+  return (
+    <FormDraftGate key={draftKey} draftKey={draftKey} schema={editorSchema} updatedAt={entity?.updated_at ?? null}>
+      {(draftProperties) => <QuestEditorForm {...props} {...draftProperties} />}
+    </FormDraftGate>
+  );
+}
+
+function QuestEditorForm(props: QuestPageEditorProps & DraftFormProps<EditorFormValues>) {
+  const { draft, draftKey, discardDraft } = props;
   const { campaignSlug, mode } = props;
   const quest = mode === "edit" ? props.quest : null;
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [slugEdited, setSlugEdited] = useState(false);
-  const { requiredUserId } = useCampaignAudience(campaignSlug);
+  const [slugEdited, setSlugEdited] = useState(draft?.slugEdited ?? false);
+  const { requiredUserId, members } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
   const { data: questGroups } = useSuspenseQuery(listQuestGroupsOptions({ path: { slug: campaignSlug } }));
 
-  const defaultValues = useMemo(() => (quest ? editDefaultValues(quest) : createDefaultValues()), [quest]);
+  const [baseline] = useState(() => (quest ? editDefaultValues(quest) : createDefaultValues()));
+  const [defaultValues] = useState(() => {
+    if (!draft) return baseline;
+    return {
+      ...draft.values,
+      audienceUserIds: restoredAudienceUserIds(draft.values.audienceUserIds, members, quest?.audience_user_ids ?? []),
+      group_id: questGroups.groups.some((group) => group.id === draft.values.group_id) ? draft.values.group_id : null,
+    };
+  });
 
   const form = useForm<EditorFormValues>({
     resolver: zodResolver(editorSchema),
     defaultValues,
   });
+
+  const { clear, onCancel } = useFormDraft({
+    form,
+    draftKey,
+    baseline,
+    baseUpdatedAt: quest?.updated_at ?? null,
+    slugEdited,
+  });
+  const onDiscard = () => {
+    clear();
+    discardDraft();
+  };
 
   const titleValue = form.watch("title");
 
@@ -151,6 +185,7 @@ export function QuestPageEditor(props: QuestPageEditorProps) {
       return savedQuest;
     },
     onSuccess: async (savedQuest) => {
+      clear();
       await queryClient.invalidateQueries({ queryKey: listQuestGroupsQueryKey({ path: { slug: campaignSlug } }) });
       await queryClient.invalidateQueries({
         queryKey: listQuestsQueryKey({ path: { slug: campaignSlug } }),
@@ -200,6 +235,7 @@ export function QuestPageEditor(props: QuestPageEditorProps) {
 
       <div className="mb-6">
         <h1 className="text-3xl font-bold">{isEditing ? "Edit Quest" : "Create Quest"}</h1>
+        <FormDraftNotice draft={draft} onDiscard={onDiscard} />
       </div>
 
       <Form {...form}>
@@ -349,7 +385,7 @@ export function QuestPageEditor(props: QuestPageEditorProps) {
           )}
 
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" asChild>
+            <Button type="button" variant="ghost" asChild onClick={onCancel}>
               {quest ? (
                 <Link to="/campaigns/$slug/quests/$questSlug" params={{ slug: campaignSlug, questSlug: quest.slug }}>
                   Cancel

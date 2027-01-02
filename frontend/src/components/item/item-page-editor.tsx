@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Swords } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { ItemResponse } from "@/api/generated";
@@ -11,6 +11,8 @@ import { getItemQueryKey, listCampaignTagsOptions, listItemsQueryKey } from "@/a
 import { AudienceField } from "@/components/audience/audience-field";
 import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit";
 import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
+import { type DraftFormProps, FormDraftGate, FormDraftNotice } from "@/components/form-draft/form-draft-gate";
+import { restoredAudienceUserIds, useFormDraft } from "@/components/form-draft/use-form-draft";
 import { EntityImageField } from "@/components/image/entity-image-field";
 import { PageContainer } from "@/components/layout/page-container";
 import { MarkdownEditor } from "@/components/markdown/markdown-editor";
@@ -20,6 +22,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TagInput } from "@/components/ui/tag-input";
+import { formDraftKey } from "@/lib/form-draft";
 import { cn, getErrorMessage } from "@/lib/utils";
 
 type ItemPageEditorProps =
@@ -65,22 +68,59 @@ function editDefaultValues(item: ItemResponse): EditorFormValues {
 }
 
 export function ItemPageEditor(props: ItemPageEditorProps) {
+  const entity = props.mode === "edit" ? props.item : null;
+  const draftKey = formDraftKey(props.campaignSlug, "item", entity?.slug);
+  return (
+    <FormDraftGate key={draftKey} draftKey={draftKey} schema={editorSchema} updatedAt={entity?.updated_at ?? null}>
+      {(draftProperties) => <ItemEditorForm {...props} {...draftProperties} />}
+    </FormDraftGate>
+  );
+}
+
+function ItemEditorForm(props: ItemPageEditorProps & DraftFormProps<EditorFormValues>) {
+  const { draft, draftKey, discardDraft } = props;
   const { campaignSlug, mode } = props;
   const item = mode === "edit" ? props.item : null;
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [slugEdited, setSlugEdited] = useState(false);
+  const [slugEdited, setSlugEdited] = useState(draft?.slugEdited ?? false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
-  const [imageRemoved, setImageRemoved] = useState(false);
-  const { requiredUserId } = useCampaignAudience(campaignSlug);
+  const [imageRemoved, setImageRemoved] = useState(draft?.image === "removed");
+  const { requiredUserId, members } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
 
-  const defaultValues = useMemo(() => (item ? editDefaultValues(item) : createDefaultValues()), [item]);
+  const [baseline] = useState(() => (item ? editDefaultValues(item) : createDefaultValues()));
+  const [defaultValues] = useState(() => {
+    if (!draft) return baseline;
+    return {
+      ...draft.values,
+      audienceUserIds: restoredAudienceUserIds(draft.values.audienceUserIds, members, item?.audience_user_ids ?? []),
+    };
+  });
 
   const form = useForm<EditorFormValues>({
     resolver: zodResolver(editorSchema),
     defaultValues,
   });
+
+  const { clear, onCancel } = useFormDraft({
+    form,
+    draftKey,
+    baseline,
+    baseUpdatedAt: item?.updated_at ?? null,
+    slugEdited,
+    image: pendingImageFile
+      ? "selected"
+      : imageRemoved
+        ? "removed"
+        : draft?.image === "selected"
+          ? "selected"
+          : "unchanged",
+  });
+  const onDiscard = () => {
+    clear();
+    discardDraft();
+  };
 
   const nameValue = form.watch("name");
 
@@ -140,6 +180,7 @@ export function ItemPageEditor(props: ItemPageEditorProps) {
       }
     },
     onSuccess: async ({ savedItem, imageUploadFailed }) => {
+      clear();
       await queryClient.invalidateQueries({ queryKey: listItemsQueryKey({ path: { slug: campaignSlug } }) });
       if (item) {
         await queryClient.invalidateQueries({
@@ -178,6 +219,7 @@ export function ItemPageEditor(props: ItemPageEditorProps) {
 
       <div className="mb-6">
         <h1 className="text-3xl font-bold">{isEditing ? "Edit Item" : "Create Item"}</h1>
+        <FormDraftNotice draft={draft} onDiscard={onDiscard} />
       </div>
 
       <Form {...form}>
@@ -295,7 +337,7 @@ export function ItemPageEditor(props: ItemPageEditorProps) {
           )}
 
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" asChild>
+            <Button type="button" variant="ghost" asChild onClick={onCancel}>
               {item ? (
                 <Link to="/campaigns/$slug/items/$itemSlug" params={{ slug: campaignSlug, itemSlug: item.slug }}>
                   Cancel

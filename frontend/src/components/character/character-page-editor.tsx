@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { User } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { CharacterResponse } from "@/api/generated";
@@ -15,6 +15,8 @@ import {
 import { AudienceField } from "@/components/audience/audience-field";
 import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit";
 import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
+import { type DraftFormProps, FormDraftGate, FormDraftNotice } from "@/components/form-draft/form-draft-gate";
+import { restoredAudienceUserIds, useFormDraft } from "@/components/form-draft/use-form-draft";
 import { EntityImageField } from "@/components/image/entity-image-field";
 import { PageContainer } from "@/components/layout/page-container";
 import { MarkdownEditor } from "@/components/markdown/markdown-editor";
@@ -25,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
+import { formDraftKey } from "@/lib/form-draft";
 import { cn, getErrorMessage } from "@/lib/utils";
 
 type CharacterPageEditorProps =
@@ -80,22 +83,63 @@ function editDefaultValues(character: CharacterResponse): EditorFormValues {
 }
 
 export function CharacterPageEditor(props: CharacterPageEditorProps) {
+  const entity = props.mode === "edit" ? props.character : null;
+  const draftKey = formDraftKey(props.campaignSlug, "character", entity?.slug);
+  return (
+    <FormDraftGate key={draftKey} draftKey={draftKey} schema={editorSchema} updatedAt={entity?.updated_at ?? null}>
+      {(draftProperties) => <CharacterEditorForm {...props} {...draftProperties} />}
+    </FormDraftGate>
+  );
+}
+
+function CharacterEditorForm(props: CharacterPageEditorProps & DraftFormProps<EditorFormValues>) {
+  const { draft, draftKey, discardDraft } = props;
   const { campaignSlug, mode } = props;
   const character = mode === "edit" ? props.character : null;
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [slugEdited, setSlugEdited] = useState(false);
+  const [slugEdited, setSlugEdited] = useState(draft?.slugEdited ?? false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
-  const [imageRemoved, setImageRemoved] = useState(false);
-  const { requiredUserId } = useCampaignAudience(campaignSlug);
+  const [imageRemoved, setImageRemoved] = useState(draft?.image === "removed");
+  const { requiredUserId, members } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
 
-  const defaultValues = useMemo(() => (character ? editDefaultValues(character) : createDefaultValues()), [character]);
+  const [baseline] = useState(() => (character ? editDefaultValues(character) : createDefaultValues()));
+  const [defaultValues] = useState(() => {
+    if (!draft) return baseline;
+    return {
+      ...draft.values,
+      audienceUserIds: restoredAudienceUserIds(
+        draft.values.audienceUserIds,
+        members,
+        character?.audience_user_ids ?? []
+      ),
+    };
+  });
 
   const form = useForm<EditorFormValues>({
     resolver: zodResolver(editorSchema),
     defaultValues,
   });
+
+  const { clear, onCancel } = useFormDraft({
+    form,
+    draftKey,
+    baseline,
+    baseUpdatedAt: character?.updated_at ?? null,
+    slugEdited,
+    image: pendingImageFile
+      ? "selected"
+      : imageRemoved
+        ? "removed"
+        : draft?.image === "selected"
+          ? "selected"
+          : "unchanged",
+  });
+  const onDiscard = () => {
+    clear();
+    discardDraft();
+  };
 
   const nameValue = form.watch("name");
 
@@ -157,6 +201,7 @@ export function CharacterPageEditor(props: CharacterPageEditorProps) {
       }
     },
     onSuccess: async ({ savedCharacter, imageUploadFailed }) => {
+      clear();
       await queryClient.invalidateQueries({ queryKey: listCharactersQueryKey({ path: { slug: campaignSlug } }) });
       if (character) {
         await queryClient.invalidateQueries({
@@ -195,6 +240,7 @@ export function CharacterPageEditor(props: CharacterPageEditorProps) {
 
       <div className="mb-6">
         <h1 className="text-3xl font-bold">{isEditing ? "Edit Character" : "Create Character"}</h1>
+        <FormDraftNotice draft={draft} onDiscard={onDiscard} />
       </div>
 
       <Form {...form}>
@@ -333,7 +379,7 @@ export function CharacterPageEditor(props: CharacterPageEditorProps) {
           )}
 
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" asChild>
+            <Button type="button" variant="ghost" asChild onClick={onCancel}>
               {character ? (
                 <Link
                   to="/campaigns/$slug/characters/$characterSlug"

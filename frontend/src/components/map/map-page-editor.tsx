@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Map as MapIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { MapResponse } from "@/api/generated";
@@ -11,6 +11,8 @@ import { getMapQueryKey, listCampaignTagsOptions, listMapsQueryKey } from "@/api
 import { AudienceField } from "@/components/audience/audience-field";
 import { audienceUserIdsForSubmit } from "@/components/audience/audience-submit";
 import { useCampaignAudience } from "@/components/audience/use-campaign-audience";
+import { type DraftFormProps, FormDraftGate, FormDraftNotice } from "@/components/form-draft/form-draft-gate";
+import { restoredAudienceUserIds, useFormDraft } from "@/components/form-draft/use-form-draft";
 import { EntityImageField } from "@/components/image/entity-image-field";
 import { PageContainer } from "@/components/layout/page-container";
 import { MarkdownEditor } from "@/components/markdown/markdown-editor";
@@ -20,6 +22,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TagInput } from "@/components/ui/tag-input";
+import { formDraftKey } from "@/lib/form-draft";
 import { cn, getErrorDetail, getErrorMessage } from "@/lib/utils";
 
 type MapPageEditorProps =
@@ -71,22 +74,59 @@ function editDefaultValues(map: MapResponse): EditorFormValues {
 }
 
 export function MapPageEditor(props: MapPageEditorProps) {
+  const entity = props.mode === "edit" ? props.map : null;
+  const draftKey = formDraftKey(props.campaignSlug, "map", entity?.slug);
+  return (
+    <FormDraftGate key={draftKey} draftKey={draftKey} schema={editorSchema} updatedAt={entity?.updated_at ?? null}>
+      {(draftProperties) => <MapEditorForm {...props} {...draftProperties} />}
+    </FormDraftGate>
+  );
+}
+
+function MapEditorForm(props: MapPageEditorProps & DraftFormProps<EditorFormValues>) {
+  const { draft, draftKey, discardDraft } = props;
   const { campaignSlug, mode } = props;
   const map = mode === "edit" ? props.map : null;
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [slugEdited, setSlugEdited] = useState(false);
+  const [slugEdited, setSlugEdited] = useState(draft?.slugEdited ?? false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
-  const [imageRemoved, setImageRemoved] = useState(false);
-  const { requiredUserId } = useCampaignAudience(campaignSlug);
+  const [imageRemoved, setImageRemoved] = useState(draft?.image === "removed");
+  const { requiredUserId, members } = useCampaignAudience(campaignSlug);
   const { data: campaignTags } = useSuspenseQuery(listCampaignTagsOptions({ path: { slug: campaignSlug } }));
 
-  const defaultValues = useMemo(() => (map ? editDefaultValues(map) : createDefaultValues()), [map]);
+  const [baseline] = useState(() => (map ? editDefaultValues(map) : createDefaultValues()));
+  const [defaultValues] = useState(() => {
+    if (!draft) return baseline;
+    return {
+      ...draft.values,
+      audienceUserIds: restoredAudienceUserIds(draft.values.audienceUserIds, members, map?.audience_user_ids ?? []),
+    };
+  });
 
   const form = useForm<EditorFormValues>({
     resolver: zodResolver(editorSchema),
     defaultValues,
   });
+
+  const { clear, onCancel } = useFormDraft({
+    form,
+    draftKey,
+    baseline,
+    baseUpdatedAt: map?.updated_at ?? null,
+    slugEdited,
+    image: pendingImageFile
+      ? "selected"
+      : imageRemoved
+        ? "removed"
+        : draft?.image === "selected"
+          ? "selected"
+          : "unchanged",
+  });
+  const onDiscard = () => {
+    clear();
+    discardDraft();
+  };
 
   const nameValue = form.watch("name");
 
@@ -146,6 +186,7 @@ export function MapPageEditor(props: MapPageEditorProps) {
       }
     },
     onSuccess: async ({ savedMap, imageUploadFailed }) => {
+      clear();
       await queryClient.invalidateQueries({
         queryKey: listMapsQueryKey({ path: { slug: campaignSlug } }),
       });
@@ -195,6 +236,7 @@ export function MapPageEditor(props: MapPageEditorProps) {
 
       <div className="mb-6">
         <h1 className="text-3xl font-bold">{isEditing ? "Edit Map" : "Create Map"}</h1>
+        <FormDraftNotice draft={draft} onDiscard={onDiscard} />
       </div>
 
       <Form {...form}>
@@ -312,7 +354,7 @@ export function MapPageEditor(props: MapPageEditorProps) {
           )}
 
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" asChild>
+            <Button type="button" variant="ghost" asChild onClick={onCancel}>
               {map ? (
                 <Link to="/campaigns/$slug/maps/$mapSlug" params={{ slug: campaignSlug, mapSlug: map.slug }}>
                   Cancel
