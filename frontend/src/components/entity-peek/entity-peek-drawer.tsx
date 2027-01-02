@@ -8,6 +8,7 @@ import {
   getChronicleEntryOptions,
   getItemOptions,
   getLocationOptions,
+  getMapOptions,
   getQuestOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { CharacterInfo } from "@/components/character/character-info";
@@ -15,6 +16,8 @@ import { ChronicleEntryInfo } from "@/components/chronicle/chronicle-entry-info"
 import { PeekResizeHandle } from "@/components/entity-peek/peek-resize-handle";
 import { ItemInfo } from "@/components/item/item-info";
 import { LocationInfo } from "@/components/location/location-info";
+import { LazyMapViewer } from "@/components/map/common/lazy-map-viewer";
+import { MapInfo } from "@/components/map/map-info";
 import { ENTITY_KINDS, type EntityDirectiveType } from "@/components/markdown/entity-registry";
 import { QuestInfo } from "@/components/quest/quest-info";
 import { Button } from "@/components/ui/button";
@@ -86,6 +89,24 @@ function LocationPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyPro
   );
 }
 
+function MapPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyProps) {
+  const { data: map } = useSuspenseQuery(getMapOptions({ path: { slug: campaignSlug, map_slug: entitySlug } }));
+  return (
+    <div className="min-w-0 space-y-6">
+      <MapInfo map={map} campaignSlug={campaignSlug} readOnly titleAction={titleAction} />
+      <Suspense
+        fallback={
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading map...
+          </p>
+        }
+      >
+        <LazyMapViewer map={map} campaignSlug={campaignSlug} isEditing={false} readOnly heightClassName="h-80" />
+      </Suspense>
+    </div>
+  );
+}
+
 function QuestPeekBody({ campaignSlug, entitySlug, titleAction }: PeekBodyProps) {
   const { data: quest } = useSuspenseQuery(getQuestOptions({ path: { slug: campaignSlug, quest_slug: entitySlug } }));
   return <QuestInfo quest={quest} campaignSlug={campaignSlug} readOnly titleAction={titleAction} />;
@@ -96,6 +117,7 @@ const PEEK_BODIES: Record<EntityDirectiveType, ComponentType<PeekBodyProps>> = {
   item: ItemPeekBody,
   entry: EntryPeekBody,
   location: LocationPeekBody,
+  map: MapPeekBody,
   quest: QuestPeekBody,
 };
 

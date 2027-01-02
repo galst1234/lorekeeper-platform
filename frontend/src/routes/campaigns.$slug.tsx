@@ -5,6 +5,7 @@ import {
   listChronicleEntriesOptions,
   listItemsOptions,
   listLocationsOptions,
+  listMapsOptions,
   listMembersOptions,
   listQuestGroupsOptions,
   listQuestsOptions,
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/campaigns/$slug")({
     await context.queryClient.ensureQueryData(listItemsOptions({ path: { slug: params.slug } }));
     await context.queryClient.ensureQueryData(listChronicleEntriesOptions({ path: { slug: params.slug } }));
     await context.queryClient.ensureQueryData(listLocationsOptions({ path: { slug: params.slug } }));
+    await context.queryClient.ensureQueryData(listMapsOptions({ path: { slug: params.slug } }));
     await context.queryClient.ensureQueryData(listQuestsOptions({ path: { slug: params.slug } }));
     await context.queryClient.ensureQueryData(listQuestGroupsOptions({ path: { slug: params.slug } }));
     await context.queryClient.ensureQueryData(listMembersOptions({ path: { slug: params.slug } }));

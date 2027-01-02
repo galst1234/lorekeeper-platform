@@ -5,6 +5,7 @@ import {
   listChronicleEntriesOptions,
   listItemsOptions,
   listLocationsOptions,
+  listMapsOptions,
   listQuestsOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import type { EntityDirectiveType } from "@/components/markdown/entity-registry";
@@ -36,6 +37,7 @@ export function useEntityResolver(campaignSlug: string | undefined): EntityResol
   const { data: items } = useQuery({ ...listItemsOptions({ path: { slug } }), enabled });
   const { data: entries } = useQuery({ ...listChronicleEntriesOptions({ path: { slug } }), enabled });
   const { data: locations } = useQuery({ ...listLocationsOptions({ path: { slug } }), enabled });
+  const { data: maps } = useQuery({ ...listMapsOptions({ path: { slug } }), enabled });
   const { data: quests } = useQuery({ ...listQuestsOptions({ path: { slug } }), enabled });
 
   const entities: ResolvedEntity[] = [
@@ -43,6 +45,7 @@ export function useEntityResolver(campaignSlug: string | undefined): EntityResol
     ...toResolvedEntities("item", items, (item) => item.name),
     ...toResolvedEntities("entry", entries, (entry) => entry.title),
     ...toResolvedEntities("location", locations, (location) => location.name),
+    ...toResolvedEntities("map", maps, (map) => map.name),
     ...toResolvedEntities("quest", quests, (quest) => quest.title),
   ];
 

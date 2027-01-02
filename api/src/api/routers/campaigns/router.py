@@ -5,6 +5,7 @@ from api.routers.campaigns import (
     invites,
     items,
     locations,
+    maps,
     members,
     quest_groups,
     quests,
@@ -16,6 +17,7 @@ detail_router.include_router(invites.router)
 detail_router.include_router(characters.router)
 detail_router.include_router(items.router)
 detail_router.include_router(locations.router)
+detail_router.include_router(maps.router)
 detail_router.include_router(quests.router)
 detail_router.include_router(quest_groups.router)
 detail_router.include_router(chronicle.router)

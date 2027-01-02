@@ -95,3 +95,4 @@ Never manage form field values with plain `useState`.
 ## Dialogs over inline forms
 
 All create/edit/delete flows open a `Dialog`, or redirect to a dedicated page. Never use `window.confirm`. Never expand forms inline within a page.
+The map pin editor is an exception: it uses a card floating over the map to keep the map visible while editing; deletion still confirms in a `Dialog`.

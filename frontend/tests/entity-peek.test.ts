@@ -99,3 +99,19 @@ test("peek depth counts drawer entries opened from a page", () => {
 test("peek depth stays unknown when the drawer was opened directly by URL", () => {
   assert.equal(nextPeekDepth("character:mira", undefined), undefined);
 });
+
+test("maps support drawer links and linked location history", () => {
+  assert.deepEqual(parseEntityPeek("map:world-map"), { type: "map", slug: "world-map" });
+  const kind = ENTITY_KINDS.find((candidate) => candidate.type === "map");
+  assert.equal(kind?.singularLabel, "Map");
+  assert.deepEqual(kind?.buildParams("demo", "world-map"), { slug: "demo", mapSlug: "world-map" });
+  assert.equal(
+    isPeekOnlyChange(
+      { pathname: "/campaigns/demo/maps/world-map", search: { peek: "map:world-map" } },
+      { pathname: "/campaigns/demo/maps/world-map", search: { peek: "location:old-tower" } }
+    ),
+    true
+  );
+  assert.equal(nextPeekDepth("map:world-map", 1), 2);
+  assert.equal(parseEntityPeek("map:two--hyphens"), null);
+});

@@ -1,0 +1,29 @@
+.campaign-map.leaflet-container {
+  background: var(--background);
+  font-family: inherit;
+}
+
+.campaign-map .leaflet-popup-content-wrapper,
+.campaign-map .leaflet-popup-tip,
+.campaign-map .leaflet-bar a {
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+
+.campaign-map .leaflet-popup-content {
+  margin: 16px;
+}
+
+.campaign-map .leaflet-popup-content p {
+  margin: 0;
+}
+
+.campaign-map a.leaflet-popup-close-button {
+  color: var(--muted-foreground);
+}
+
+.map-pin-icon > svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
+}

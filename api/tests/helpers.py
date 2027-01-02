@@ -13,6 +13,8 @@ from api.models import (
     ChronicleEntry,
     Item,
     Location,
+    Map,
+    MapPin,
     MemberRole,
     Quest,
     QuestGroup,
@@ -20,6 +22,43 @@ from api.models import (
     User,
     UserAuthMethod,
 )
+
+
+async def make_map_pin(
+    database_session: AsyncSession,
+    *,
+    map_id: uuid.UUID,
+    x: float = 0.25,
+    y: float = 0.75,
+    label: str | None = None,
+    location_id: uuid.UUID | None = None,
+) -> MapPin:
+    pin = MapPin(map_id=map_id, x=x, y=y, label=label, location_id=location_id)
+    database_session.add(pin)
+    await database_session.flush()
+    return pin
+
+
+def build_map_pin(
+    *,
+    map_id: uuid.UUID | None = None,
+    x: float = 0.25,
+    y: float = 0.75,
+    label: str | None = None,
+    location: Location | None = None,
+) -> MapPin:
+    now = datetime.now(UTC)
+    return MapPin(
+        id=uuid.uuid4(),
+        map_id=map_id or uuid.uuid4(),
+        x=x,
+        y=y,
+        label=label,
+        location_id=location.id if location else None,
+        location=location,
+        created_at=now,
+        updated_at=now,
+    )
 
 
 async def make_user(
@@ -172,6 +211,35 @@ async def make_location(
     db.add(location)
     await db.flush()
     return location
+
+
+async def make_map(
+    database_session: AsyncSession,
+    *,
+    campaign_id: uuid.UUID,
+    name: str = "Test Map",
+    slug: str | None = None,
+    description: str | None = None,
+    image_key: str | None = None,
+    tags: list[str] | None = None,
+    restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
+) -> Map:
+    if slug is None:
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    campaign_map = Map(
+        campaign_id=campaign_id,
+        slug=slug,
+        name=name,
+        description=description,
+        image_key=image_key,
+        tags=tags or [],
+        restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
+    )
+    database_session.add(campaign_map)
+    await database_session.flush()
+    return campaign_map
 
 
 async def make_quest(
@@ -402,6 +470,35 @@ def build_location(
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     now = datetime.now(UTC)
     return Location(
+        id=uuid.uuid4(),
+        campaign_id=campaign_id or uuid.uuid4(),
+        slug=slug,
+        name=name,
+        description=description,
+        restricted=restricted,
+        audience_user_ids=audience_user_ids or [],
+        image_key=image_key,
+        tags=tags or [],
+        created_at=now,
+        updated_at=now,
+    )
+
+
+def build_map(
+    *,
+    campaign_id: uuid.UUID | None = None,
+    name: str = "Test Map",
+    slug: str | None = None,
+    description: str | None = None,
+    restricted: bool = False,
+    audience_user_ids: list[uuid.UUID] | None = None,
+    image_key: str | None = None,
+    tags: list[str] | None = None,
+) -> Map:
+    if slug is None:
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    now = datetime.now(UTC)
+    return Map(
         id=uuid.uuid4(),
         campaign_id=campaign_id or uuid.uuid4(),
         slug=slug,
