@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Compass,
   LayoutDashboard,
+  Map as MapIcon,
   MapPin,
   Menu,
   ScrollText,
@@ -18,6 +19,7 @@ import {
   listChronicleEntriesOptions,
   listItemsOptions,
   listLocationsOptions,
+  listMapsOptions,
   listQuestsOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { NavItem } from "@/components/nav-item";
@@ -46,6 +48,7 @@ export function CampaignShell({ slug, children }: CampaignShellProps) {
   const { data: items } = useSuspenseQuery(listItemsOptions({ path: { slug } }));
   const { data: chronicleEntries } = useSuspenseQuery(listChronicleEntriesOptions({ path: { slug } }));
   const { data: locations } = useSuspenseQuery(listLocationsOptions({ path: { slug } }));
+  const { data: maps } = useSuspenseQuery(listMapsOptions({ path: { slug } }));
   const { data: quests } = useSuspenseQuery(listQuestsOptions({ path: { slug } }));
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -76,6 +79,7 @@ export function CampaignShell({ slug, children }: CampaignShellProps) {
         label="Locations"
         badge={locations.length}
       />
+      <NavItem to="/campaigns/$slug/maps" params={{ slug }} icon={MapIcon} label="Maps" badge={maps.length} />
       <NavItem to="/campaigns/$slug/quests" params={{ slug }} icon={Compass} label="Quests" badge={quests.length} />
       <NavItem to="/campaigns/$slug/calendar" params={{ slug }} icon={CalendarDays} label="Calendar" />
       <Separator className="my-2" />

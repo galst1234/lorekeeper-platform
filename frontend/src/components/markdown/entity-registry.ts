@@ -28,6 +28,13 @@ export const ENTITY_KINDS = [
     buildParams: (campaignSlug: string, entitySlug: string) => ({ slug: campaignSlug, locationSlug: entitySlug }),
   },
   {
+    type: "map",
+    label: "Maps",
+    singularLabel: "Map",
+    routeTo: "/campaigns/$slug/maps/$mapSlug",
+    buildParams: (campaignSlug: string, entitySlug: string) => ({ slug: campaignSlug, mapSlug: entitySlug }),
+  },
+  {
     type: "quest",
     label: "Quests",
     singularLabel: "Quest",

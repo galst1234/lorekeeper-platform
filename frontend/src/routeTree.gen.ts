@@ -33,6 +33,9 @@ import { Route as CampaignsSlugItemsNewRouteImport } from './routes/campaigns.$s
 import { Route as CampaignsSlugLocationsIndexRouteImport } from './routes/campaigns.$slug.locations.index'
 import { Route as CampaignsSlugLocationsLocationSlugRouteImport } from './routes/campaigns.$slug.locations.$locationSlug'
 import { Route as CampaignsSlugLocationsNewRouteImport } from './routes/campaigns.$slug.locations.new'
+import { Route as CampaignsSlugMapsIndexRouteImport } from './routes/campaigns.$slug.maps.index'
+import { Route as CampaignsSlugMapsMapSlugRouteImport } from './routes/campaigns.$slug.maps.$mapSlug'
+import { Route as CampaignsSlugMapsNewRouteImport } from './routes/campaigns.$slug.maps.new'
 import { Route as CampaignsSlugQuestsIndexRouteImport } from './routes/campaigns.$slug.quests.index'
 import { Route as CampaignsSlugQuestsQuestSlugRouteImport } from './routes/campaigns.$slug.quests.$questSlug'
 import { Route as CampaignsSlugQuestsNewRouteImport } from './routes/campaigns.$slug.quests.new'
@@ -41,6 +44,7 @@ import { Route as CampaignsSlugCharactersCharacterSlugEditRouteImport } from './
 import { Route as CampaignsSlugChronicleEntrySlugEditRouteImport } from './routes/campaigns.$slug.chronicle.$entrySlug_.edit'
 import { Route as CampaignsSlugItemsItemSlugEditRouteImport } from './routes/campaigns.$slug.items.$itemSlug_.edit'
 import { Route as CampaignsSlugLocationsLocationSlugEditRouteImport } from './routes/campaigns.$slug.locations.$locationSlug_.edit'
+import { Route as CampaignsSlugMapsMapSlugEditRouteImport } from './routes/campaigns.$slug.maps.$mapSlug_.edit'
 import { Route as CampaignsSlugQuestsQuestSlugEditRouteImport } from './routes/campaigns.$slug.quests.$questSlug_.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -173,6 +177,22 @@ const CampaignsSlugLocationsNewRoute =
     path: '/locations/new',
     getParentRoute: () => CampaignsSlugRoute,
   } as any)
+const CampaignsSlugMapsIndexRoute = CampaignsSlugMapsIndexRouteImport.update({
+  id: '/maps/',
+  path: '/maps/',
+  getParentRoute: () => CampaignsSlugRoute,
+} as any)
+const CampaignsSlugMapsMapSlugRoute =
+  CampaignsSlugMapsMapSlugRouteImport.update({
+    id: '/maps/$mapSlug',
+    path: '/maps/$mapSlug',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
+const CampaignsSlugMapsNewRoute = CampaignsSlugMapsNewRouteImport.update({
+  id: '/maps/new',
+  path: '/maps/new',
+  getParentRoute: () => CampaignsSlugRoute,
+} as any)
 const CampaignsSlugQuestsIndexRoute =
   CampaignsSlugQuestsIndexRouteImport.update({
     id: '/quests/',
@@ -220,6 +240,12 @@ const CampaignsSlugLocationsLocationSlugEditRoute =
     path: '/locations/$locationSlug/edit',
     getParentRoute: () => CampaignsSlugRoute,
   } as any)
+const CampaignsSlugMapsMapSlugEditRoute =
+  CampaignsSlugMapsMapSlugEditRouteImport.update({
+    id: '/maps/$mapSlug_/edit',
+    path: '/maps/$mapSlug/edit',
+    getParentRoute: () => CampaignsSlugRoute,
+  } as any)
 const CampaignsSlugQuestsQuestSlugEditRoute =
   CampaignsSlugQuestsQuestSlugEditRouteImport.update({
     id: '/quests/$questSlug_/edit',
@@ -248,6 +274,8 @@ export interface FileRoutesByFullPath {
   '/campaigns/$slug/items/new': typeof CampaignsSlugItemsNewRoute
   '/campaigns/$slug/locations/$locationSlug': typeof CampaignsSlugLocationsLocationSlugRoute
   '/campaigns/$slug/locations/new': typeof CampaignsSlugLocationsNewRoute
+  '/campaigns/$slug/maps/$mapSlug': typeof CampaignsSlugMapsMapSlugRoute
+  '/campaigns/$slug/maps/new': typeof CampaignsSlugMapsNewRoute
   '/campaigns/$slug/quests/$questSlug': typeof CampaignsSlugQuestsQuestSlugRoute
   '/campaigns/$slug/quests/new': typeof CampaignsSlugQuestsNewRoute
   '/campaigns/$slug/invites/$inviteCode': typeof CampaignsSlugInvitesInviteCodeRoute
@@ -255,11 +283,13 @@ export interface FileRoutesByFullPath {
   '/campaigns/$slug/chronicle/': typeof CampaignsSlugChronicleIndexRoute
   '/campaigns/$slug/items/': typeof CampaignsSlugItemsIndexRoute
   '/campaigns/$slug/locations/': typeof CampaignsSlugLocationsIndexRoute
+  '/campaigns/$slug/maps/': typeof CampaignsSlugMapsIndexRoute
   '/campaigns/$slug/quests/': typeof CampaignsSlugQuestsIndexRoute
   '/campaigns/$slug/characters/$characterSlug/edit': typeof CampaignsSlugCharactersCharacterSlugEditRoute
   '/campaigns/$slug/chronicle/$entrySlug/edit': typeof CampaignsSlugChronicleEntrySlugEditRoute
   '/campaigns/$slug/items/$itemSlug/edit': typeof CampaignsSlugItemsItemSlugEditRoute
   '/campaigns/$slug/locations/$locationSlug/edit': typeof CampaignsSlugLocationsLocationSlugEditRoute
+  '/campaigns/$slug/maps/$mapSlug/edit': typeof CampaignsSlugMapsMapSlugEditRoute
   '/campaigns/$slug/quests/$questSlug/edit': typeof CampaignsSlugQuestsQuestSlugEditRoute
 }
 export interface FileRoutesByTo {
@@ -282,6 +312,8 @@ export interface FileRoutesByTo {
   '/campaigns/$slug/items/new': typeof CampaignsSlugItemsNewRoute
   '/campaigns/$slug/locations/$locationSlug': typeof CampaignsSlugLocationsLocationSlugRoute
   '/campaigns/$slug/locations/new': typeof CampaignsSlugLocationsNewRoute
+  '/campaigns/$slug/maps/$mapSlug': typeof CampaignsSlugMapsMapSlugRoute
+  '/campaigns/$slug/maps/new': typeof CampaignsSlugMapsNewRoute
   '/campaigns/$slug/quests/$questSlug': typeof CampaignsSlugQuestsQuestSlugRoute
   '/campaigns/$slug/quests/new': typeof CampaignsSlugQuestsNewRoute
   '/campaigns/$slug/invites/$inviteCode': typeof CampaignsSlugInvitesInviteCodeRoute
@@ -289,11 +321,13 @@ export interface FileRoutesByTo {
   '/campaigns/$slug/chronicle': typeof CampaignsSlugChronicleIndexRoute
   '/campaigns/$slug/items': typeof CampaignsSlugItemsIndexRoute
   '/campaigns/$slug/locations': typeof CampaignsSlugLocationsIndexRoute
+  '/campaigns/$slug/maps': typeof CampaignsSlugMapsIndexRoute
   '/campaigns/$slug/quests': typeof CampaignsSlugQuestsIndexRoute
   '/campaigns/$slug/characters/$characterSlug/edit': typeof CampaignsSlugCharactersCharacterSlugEditRoute
   '/campaigns/$slug/chronicle/$entrySlug/edit': typeof CampaignsSlugChronicleEntrySlugEditRoute
   '/campaigns/$slug/items/$itemSlug/edit': typeof CampaignsSlugItemsItemSlugEditRoute
   '/campaigns/$slug/locations/$locationSlug/edit': typeof CampaignsSlugLocationsLocationSlugEditRoute
+  '/campaigns/$slug/maps/$mapSlug/edit': typeof CampaignsSlugMapsMapSlugEditRoute
   '/campaigns/$slug/quests/$questSlug/edit': typeof CampaignsSlugQuestsQuestSlugEditRoute
 }
 export interface FileRoutesById {
@@ -318,6 +352,8 @@ export interface FileRoutesById {
   '/campaigns/$slug/items/new': typeof CampaignsSlugItemsNewRoute
   '/campaigns/$slug/locations/$locationSlug': typeof CampaignsSlugLocationsLocationSlugRoute
   '/campaigns/$slug/locations/new': typeof CampaignsSlugLocationsNewRoute
+  '/campaigns/$slug/maps/$mapSlug': typeof CampaignsSlugMapsMapSlugRoute
+  '/campaigns/$slug/maps/new': typeof CampaignsSlugMapsNewRoute
   '/campaigns/$slug/quests/$questSlug': typeof CampaignsSlugQuestsQuestSlugRoute
   '/campaigns/$slug/quests/new': typeof CampaignsSlugQuestsNewRoute
   '/campaigns_/$slug/invites/$inviteCode': typeof CampaignsSlugInvitesInviteCodeRoute
@@ -325,11 +361,13 @@ export interface FileRoutesById {
   '/campaigns/$slug/chronicle/': typeof CampaignsSlugChronicleIndexRoute
   '/campaigns/$slug/items/': typeof CampaignsSlugItemsIndexRoute
   '/campaigns/$slug/locations/': typeof CampaignsSlugLocationsIndexRoute
+  '/campaigns/$slug/maps/': typeof CampaignsSlugMapsIndexRoute
   '/campaigns/$slug/quests/': typeof CampaignsSlugQuestsIndexRoute
   '/campaigns/$slug/characters/$characterSlug_/edit': typeof CampaignsSlugCharactersCharacterSlugEditRoute
   '/campaigns/$slug/chronicle/$entrySlug_/edit': typeof CampaignsSlugChronicleEntrySlugEditRoute
   '/campaigns/$slug/items/$itemSlug_/edit': typeof CampaignsSlugItemsItemSlugEditRoute
   '/campaigns/$slug/locations/$locationSlug_/edit': typeof CampaignsSlugLocationsLocationSlugEditRoute
+  '/campaigns/$slug/maps/$mapSlug_/edit': typeof CampaignsSlugMapsMapSlugEditRoute
   '/campaigns/$slug/quests/$questSlug_/edit': typeof CampaignsSlugQuestsQuestSlugEditRoute
 }
 export interface FileRouteTypes {
@@ -355,6 +393,8 @@ export interface FileRouteTypes {
     | '/campaigns/$slug/items/new'
     | '/campaigns/$slug/locations/$locationSlug'
     | '/campaigns/$slug/locations/new'
+    | '/campaigns/$slug/maps/$mapSlug'
+    | '/campaigns/$slug/maps/new'
     | '/campaigns/$slug/quests/$questSlug'
     | '/campaigns/$slug/quests/new'
     | '/campaigns/$slug/invites/$inviteCode'
@@ -362,11 +402,13 @@ export interface FileRouteTypes {
     | '/campaigns/$slug/chronicle/'
     | '/campaigns/$slug/items/'
     | '/campaigns/$slug/locations/'
+    | '/campaigns/$slug/maps/'
     | '/campaigns/$slug/quests/'
     | '/campaigns/$slug/characters/$characterSlug/edit'
     | '/campaigns/$slug/chronicle/$entrySlug/edit'
     | '/campaigns/$slug/items/$itemSlug/edit'
     | '/campaigns/$slug/locations/$locationSlug/edit'
+    | '/campaigns/$slug/maps/$mapSlug/edit'
     | '/campaigns/$slug/quests/$questSlug/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -389,6 +431,8 @@ export interface FileRouteTypes {
     | '/campaigns/$slug/items/new'
     | '/campaigns/$slug/locations/$locationSlug'
     | '/campaigns/$slug/locations/new'
+    | '/campaigns/$slug/maps/$mapSlug'
+    | '/campaigns/$slug/maps/new'
     | '/campaigns/$slug/quests/$questSlug'
     | '/campaigns/$slug/quests/new'
     | '/campaigns/$slug/invites/$inviteCode'
@@ -396,11 +440,13 @@ export interface FileRouteTypes {
     | '/campaigns/$slug/chronicle'
     | '/campaigns/$slug/items'
     | '/campaigns/$slug/locations'
+    | '/campaigns/$slug/maps'
     | '/campaigns/$slug/quests'
     | '/campaigns/$slug/characters/$characterSlug/edit'
     | '/campaigns/$slug/chronicle/$entrySlug/edit'
     | '/campaigns/$slug/items/$itemSlug/edit'
     | '/campaigns/$slug/locations/$locationSlug/edit'
+    | '/campaigns/$slug/maps/$mapSlug/edit'
     | '/campaigns/$slug/quests/$questSlug/edit'
   id:
     | '__root__'
@@ -424,6 +470,8 @@ export interface FileRouteTypes {
     | '/campaigns/$slug/items/new'
     | '/campaigns/$slug/locations/$locationSlug'
     | '/campaigns/$slug/locations/new'
+    | '/campaigns/$slug/maps/$mapSlug'
+    | '/campaigns/$slug/maps/new'
     | '/campaigns/$slug/quests/$questSlug'
     | '/campaigns/$slug/quests/new'
     | '/campaigns_/$slug/invites/$inviteCode'
@@ -431,11 +479,13 @@ export interface FileRouteTypes {
     | '/campaigns/$slug/chronicle/'
     | '/campaigns/$slug/items/'
     | '/campaigns/$slug/locations/'
+    | '/campaigns/$slug/maps/'
     | '/campaigns/$slug/quests/'
     | '/campaigns/$slug/characters/$characterSlug_/edit'
     | '/campaigns/$slug/chronicle/$entrySlug_/edit'
     | '/campaigns/$slug/items/$itemSlug_/edit'
     | '/campaigns/$slug/locations/$locationSlug_/edit'
+    | '/campaigns/$slug/maps/$mapSlug_/edit'
     | '/campaigns/$slug/quests/$questSlug_/edit'
   fileRoutesById: FileRoutesById
 }
@@ -621,6 +671,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsSlugLocationsNewRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
+    '/campaigns/$slug/maps/': {
+      id: '/campaigns/$slug/maps/'
+      path: '/maps'
+      fullPath: '/campaigns/$slug/maps/'
+      preLoaderRoute: typeof CampaignsSlugMapsIndexRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/maps/$mapSlug': {
+      id: '/campaigns/$slug/maps/$mapSlug'
+      path: '/maps/$mapSlug'
+      fullPath: '/campaigns/$slug/maps/$mapSlug'
+      preLoaderRoute: typeof CampaignsSlugMapsMapSlugRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
+    '/campaigns/$slug/maps/new': {
+      id: '/campaigns/$slug/maps/new'
+      path: '/maps/new'
+      fullPath: '/campaigns/$slug/maps/new'
+      preLoaderRoute: typeof CampaignsSlugMapsNewRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
     '/campaigns/$slug/quests/': {
       id: '/campaigns/$slug/quests/'
       path: '/quests'
@@ -677,6 +748,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsSlugLocationsLocationSlugEditRouteImport
       parentRoute: typeof CampaignsSlugRoute
     }
+    '/campaigns/$slug/maps/$mapSlug_/edit': {
+      id: '/campaigns/$slug/maps/$mapSlug_/edit'
+      path: '/maps/$mapSlug/edit'
+      fullPath: '/campaigns/$slug/maps/$mapSlug/edit'
+      preLoaderRoute: typeof CampaignsSlugMapsMapSlugEditRouteImport
+      parentRoute: typeof CampaignsSlugRoute
+    }
     '/campaigns/$slug/quests/$questSlug_/edit': {
       id: '/campaigns/$slug/quests/$questSlug_/edit'
       path: '/quests/$questSlug/edit'
@@ -700,17 +778,21 @@ interface CampaignsSlugRouteChildren {
   CampaignsSlugItemsNewRoute: typeof CampaignsSlugItemsNewRoute
   CampaignsSlugLocationsLocationSlugRoute: typeof CampaignsSlugLocationsLocationSlugRoute
   CampaignsSlugLocationsNewRoute: typeof CampaignsSlugLocationsNewRoute
+  CampaignsSlugMapsMapSlugRoute: typeof CampaignsSlugMapsMapSlugRoute
+  CampaignsSlugMapsNewRoute: typeof CampaignsSlugMapsNewRoute
   CampaignsSlugQuestsQuestSlugRoute: typeof CampaignsSlugQuestsQuestSlugRoute
   CampaignsSlugQuestsNewRoute: typeof CampaignsSlugQuestsNewRoute
   CampaignsSlugCharactersIndexRoute: typeof CampaignsSlugCharactersIndexRoute
   CampaignsSlugChronicleIndexRoute: typeof CampaignsSlugChronicleIndexRoute
   CampaignsSlugItemsIndexRoute: typeof CampaignsSlugItemsIndexRoute
   CampaignsSlugLocationsIndexRoute: typeof CampaignsSlugLocationsIndexRoute
+  CampaignsSlugMapsIndexRoute: typeof CampaignsSlugMapsIndexRoute
   CampaignsSlugQuestsIndexRoute: typeof CampaignsSlugQuestsIndexRoute
   CampaignsSlugCharactersCharacterSlugEditRoute: typeof CampaignsSlugCharactersCharacterSlugEditRoute
   CampaignsSlugChronicleEntrySlugEditRoute: typeof CampaignsSlugChronicleEntrySlugEditRoute
   CampaignsSlugItemsItemSlugEditRoute: typeof CampaignsSlugItemsItemSlugEditRoute
   CampaignsSlugLocationsLocationSlugEditRoute: typeof CampaignsSlugLocationsLocationSlugEditRoute
+  CampaignsSlugMapsMapSlugEditRoute: typeof CampaignsSlugMapsMapSlugEditRoute
   CampaignsSlugQuestsQuestSlugEditRoute: typeof CampaignsSlugQuestsQuestSlugEditRoute
 }
 
@@ -729,12 +811,15 @@ const CampaignsSlugRouteChildren: CampaignsSlugRouteChildren = {
   CampaignsSlugLocationsLocationSlugRoute:
     CampaignsSlugLocationsLocationSlugRoute,
   CampaignsSlugLocationsNewRoute: CampaignsSlugLocationsNewRoute,
+  CampaignsSlugMapsMapSlugRoute: CampaignsSlugMapsMapSlugRoute,
+  CampaignsSlugMapsNewRoute: CampaignsSlugMapsNewRoute,
   CampaignsSlugQuestsQuestSlugRoute: CampaignsSlugQuestsQuestSlugRoute,
   CampaignsSlugQuestsNewRoute: CampaignsSlugQuestsNewRoute,
   CampaignsSlugCharactersIndexRoute: CampaignsSlugCharactersIndexRoute,
   CampaignsSlugChronicleIndexRoute: CampaignsSlugChronicleIndexRoute,
   CampaignsSlugItemsIndexRoute: CampaignsSlugItemsIndexRoute,
   CampaignsSlugLocationsIndexRoute: CampaignsSlugLocationsIndexRoute,
+  CampaignsSlugMapsIndexRoute: CampaignsSlugMapsIndexRoute,
   CampaignsSlugQuestsIndexRoute: CampaignsSlugQuestsIndexRoute,
   CampaignsSlugCharactersCharacterSlugEditRoute:
     CampaignsSlugCharactersCharacterSlugEditRoute,
@@ -743,6 +828,7 @@ const CampaignsSlugRouteChildren: CampaignsSlugRouteChildren = {
   CampaignsSlugItemsItemSlugEditRoute: CampaignsSlugItemsItemSlugEditRoute,
   CampaignsSlugLocationsLocationSlugEditRoute:
     CampaignsSlugLocationsLocationSlugEditRoute,
+  CampaignsSlugMapsMapSlugEditRoute: CampaignsSlugMapsMapSlugEditRoute,
   CampaignsSlugQuestsQuestSlugEditRoute: CampaignsSlugQuestsQuestSlugEditRoute,
 }
 

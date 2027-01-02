@@ -16,6 +16,7 @@ from api.models import Campaign, CampaignMember, MemberRole, User
 from api.services import characters as character_service
 from api.services import items as item_service
 from api.services import locations as location_service
+from api.services import maps as map_service
 from api.storage import ImageStorage
 
 _SLUG_ID_ALPHABET = string.ascii_lowercase + string.digits
@@ -124,7 +125,8 @@ async def _collect_campaign_image_keys(db: AsyncSession, campaign_id: uuid.UUID)
     character_keys = await character_service.list_character_image_keys(db, campaign_id)
     item_keys = await item_service.list_item_image_keys(db, campaign_id)
     location_keys = await location_service.list_location_image_keys(db, campaign_id)
-    return [*character_keys, *item_keys, *location_keys]
+    map_keys = await map_service.list_map_image_keys(db, campaign_id)
+    return [*character_keys, *item_keys, *location_keys, *map_keys]
 
 
 async def delete_campaign(db: AsyncSession, campaign: Campaign, image_storage: ImageStorage) -> None:

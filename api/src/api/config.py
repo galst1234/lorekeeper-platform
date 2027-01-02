@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     account_linking_require_verification: bool = False
     image_upload_dir: str = "./.data/uploads"
     image_max_size_bytes: int = 5 * 1024 * 1024  # 5MB
+    map_image_max_size_bytes: int = 25 * 1024 * 1024
 
     open_observe_url: str = ""
     open_observe_api_key: str = ""
