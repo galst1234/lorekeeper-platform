@@ -56,7 +56,12 @@ export function FormDraftGate<Values>({
       <PageContainer>
         <Card>
           <CardContent className="space-y-4 pt-6">
-            <p>This entity was changed since your draft was written.</p>
+            <div className="space-y-1">
+              <p>This entity was changed since your draft was written.</p>
+              <p className="text-sm text-muted-foreground">
+                If you restore your draft and save it, it replaces the newer version, including who can see it.
+              </p>
+            </div>
             <div className="flex gap-2">
               <Button type="button" onClick={restoreDraft}>
                 Restore my draft
@@ -84,7 +89,7 @@ export function FormDraftNotice<Values>({
   if (!draft) return null;
   return (
     <div role="status" className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-      <span>Restored unsaved changes</span>
+      <span>Restored unsaved changes.</span>
       {draft.image === "selected" && <span>The selected image wasn't saved and has to be picked again.</span>}
       <Button type="button" variant="ghost" size="sm" onClick={onDiscard}>
         Discard
